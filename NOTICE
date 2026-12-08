@@ -1,0 +1,13 @@
+My code in this repository is released into the public domain under the Unlicense, in LICENSE. Do what you want with it.
+
+Not mine, so not covered:
+- programs/screen/art/icons/: the stock firmware's icons, copied from the grinder's own firmware. They belong to its
+  maker.
+- The typeface D-DIN, in programs/screen/art/fonts/ and programs/app/ui/src/fonts/: Datto's, under the SIL Open
+  Font License 1.1, whose text is beside each copy.
+- What the build downloads (Buildroot, Linux, LVGL, Mongoose, ESP-Hosted, ESP-IDF and the rest) keeps its own
+  licence, and so do my patches to it under os/. The image the build makes includes GPL software (Linux,
+  Mongoose); its source is this repository and those projects'.
+
+One exception of mine: the panel's kernel driver, os/package/coffee-panel/src/, is GPL-2.0-only, as its SPDX lines
+say, because a Linux driver has to be.

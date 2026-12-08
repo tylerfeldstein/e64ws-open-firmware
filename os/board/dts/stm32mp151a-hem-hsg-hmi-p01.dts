@@ -1,0 +1,1107 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+/*
+ * Mahlkoenig E64 WS: Ultratronik "MMI_A7" board HEM-HSG-HMI-P01, STM32MP151A, 512 MB.
+ *
+ * Written for mainline Linux 7.3.7 on the kernel's own stm32mp151.dtsi. Sources:
+ *   hw    the hardware map, the board's every pin and device, checked on the grinder
+ *   vdt   the decompiled stock's devicetree/HEM-HSG-HMI-P01.100.dts, the vendor's tree (Linux 5.10)
+ *   vdrv  the decompiled stock's kernel/the_vendor_s_own.c, the vendor's own drivers
+ *
+ * Boot chain: the vendor's U-Boot 2022.04 with its SPL, no TF-A and no OP-TEE, so no reserved
+ * memory is needed for a secure world; the M4 is not used.
+ */
+/dts-v1/;
+
+#include "st/stm32mp151.dtsi"
+#include "st/stm32mp15-pinctrl.dtsi"
+#include "st/stm32mp15xxac-pinctrl.dtsi"	/* vdt: st,package = <4> (STM32MP_PKG_AC) */
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/mfd/st,stpmic1.h>
+
+/ {
+	model = "Mahlkoenig E64 WS (Ultratronik HEM-HSG-HMI-P01)";
+	compatible = "ultratronik,hem-hsg-hmi-p01", "st,stm32mp151";
+
+	/* vdt /aliases: the stock tty and mmc numbering, which the stock command line and tools rely on */
+	aliases {
+		serial0 = &uart4;	/* ttySTM0: console, 115200 (hw "Serial console") */
+		serial1 = &uart5;	/* ttySTM1: radio module JSON lines, 576000 (hw "Messages") */
+		serial2 = &uart7;	/* ttySTM2: as stock */
+		serial4 = &uart8;	/* ttySTM4: as stock */
+		serial5 = &usart3;	/* ttySTM5: radio module flashing, 115200 (hw "Flashing") */
+		mmc1 = &sdmmc2;		/* eMMC: /dev/mmcblk1, root=/dev/mmcblk1p<4|5> (hw "Storage") */
+		mmc2 = &sdmmc3;		/* radio module, SDIO (hw "Module") */
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";	/* vdt /chosen; hw console=ttySTM0,115200 */
+	};
+
+	memory@c0000000 {
+		device_type = "memory";
+		reg = <0xc0000000 0x20000000>;	/* vdt /memory@c0000000; hw 512 MB */
+	};
+
+	/* vdt /simple-regulators/adc2v5: the ADC's 2.5 V reference */
+	adc2v5: regulator-adc2v5 {
+		compatible = "regulator-fixed";
+		regulator-name = "adc2v5";
+		regulator-min-microvolt = <2500000>;
+		regulator-max-microvolt = <2500000>;
+		regulator-always-on;
+	};
+
+	/* vdt /simple-regulators/disp_power: #DISP_POW on PF3, enabled low (hw "Commands") */
+	disp_power: regulator-disp-power {
+		compatible = "regulator-fixed";
+		regulator-name = "disp_power";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&gpiof 3 GPIO_ACTIVE_LOW>;	/* no enable-active-high: active low */
+	};
+
+	/* vdt /simple-regulators/usb_otg_vbus: USB_OTG_PWR on PH3, enabled high (hw "USB") */
+	usb_otg_vbus: regulator-usb-otg-vbus {
+		compatible = "regulator-fixed";
+		regulator-name = "usb_otg_vbus";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		gpio = <&gpioh 3 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	/*
+	 * vdt /leds: the adjustment motor's driver lines, named as the stock names them
+	 * (/sys/class/leds/AGSA_DRV_*), all off at start, so the driver sleeps (hw "The adjustment motor").
+	 */
+	leds {
+		compatible = "gpio-leds";
+
+		/*
+		 * The vendor's LED is on PA12, while its gpio-line-names put the name on PA13. PA12 is
+		 * kept: it is the line the stock software actually drives through this LED in every
+		 * vendor tree (HSG .100 and .400, NG2 .200 to .210), and the stock grinder adjusts in
+		 * both directions, so PA12 reaches the driver's PHASE input. PA13 is also the SoC's
+		 * BOOTFAILN pin. The line name is moved to PA12 below to match.
+		 */
+		led-agsa-drv-phase {
+			label = "AGSA_DRV_PHASE";
+			gpios = <&gpioa 12 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		led-agsa-drv-mode1 {
+			label = "AGSA_DRV_MODE1";
+			gpios = <&gpiof 5 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		led-agsa-drv-mode2 {
+			label = "AGSA_DRV_MODE2";
+			gpios = <&gpiof 6 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		led-agsa-drv-nsleep {
+			label = "AGSA_DRV_nSLEEP";
+			gpios = <&gpiof 7 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+	};
+
+	/* vdt /gpio-keys; hw "Buttons, knob and switches": codes 2, 3, 4, 6, 7, 8 */
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		key-1 {
+			label = "Button1";		/* top button, PZ6 #BUTTON1 */
+			gpios = <&gpioz 6 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_1>;
+			wakeup-source;
+		};
+
+		key-2 {
+			label = "Button2";		/* bottom button, PZ7 #BUTTON2 */
+			gpios = <&gpioz 7 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_2>;
+			wakeup-source;
+		};
+
+		key-3 {
+			label = "Rotary";		/* knob pressed, PG13 #ENCODER_BTN */
+			gpios = <&gpiog 13 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_3>;
+			wakeup-source;
+		};
+
+		key-5 {
+			label = "DDDconf";		/* disc sensor configuration, PG3 DDD_CONF */
+			gpios = <&gpiog 3 GPIO_ACTIVE_HIGH>;
+			linux,code = <KEY_5>;
+		};
+
+		key-6 {
+			label = "Hopperswitch";		/* hopper switch, PB11 HOPPER_SWITCH */
+			gpios = <&gpiob 11 GPIO_ACTIVE_HIGH>;
+			linux,code = <KEY_6>;
+		};
+
+		key-7 {
+			label = "AGSA_nfault";		/* PI8 #AGSA_DRV_nFAULT; active high as the vendor, hw [open] */
+			gpios = <&gpioi 8 GPIO_ACTIVE_HIGH>;
+			linux,code = <KEY_7>;
+		};
+	};
+
+	/* vdt /rotary@0; hw "Knob turned": PA4 #ENCODER_B and PA14, gray, relative axis 0, 2 steps */
+	rotary-encoder {
+		compatible = "rotary-encoder";
+		gpios = <&gpioa 4 GPIO_ACTIVE_HIGH>, <&gpioa 14 GPIO_ACTIVE_HIGH>;
+		linux,axis = <0>;
+		rotary-encoder,encoding = "gray";
+		rotary-encoder,relative-axis;
+		rotary-encoder,steps-per-period = <2>;
+	};
+
+	/* vdt /backlight: TIM17 channel 1 on PB9 BKL_PWM, 5 ms (200 Hz), levels 0..7 (hw "Backlight") */
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm17 0 5000000 0>;
+		brightness-levels = <0 4 8 16 32 64 128 255>;
+		default-brightness-level = <7>;
+	};
+
+	/* vdt /spi_gpio-0: the panel's command bus, bit-banged on PZ0..PZ3 (hw "Commands") */
+	spi-0 {
+		compatible = "spi-gpio";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		sck-gpios = <&gpioz 0 GPIO_ACTIVE_HIGH>;
+		miso-gpios = <&gpioz 1 GPIO_ACTIVE_HIGH>;
+		mosi-gpios = <&gpioz 2 GPIO_ACTIVE_HIGH>;
+		cs-gpios = <&gpioz 3 GPIO_ACTIVE_LOW>;	/* #SPI1_CS; the SPI core treats it low-active */
+		num-chipselects = <1>;
+
+		/* vdt /spi_gpio-0/panel; vdrv st7796u_*: Sitronix ST7796U, 320 x 480 */
+		panel@0 {
+			compatible = "sitronix,st7796u";
+			reg = <0>;
+			spi-max-frequency = <1000>;	/* vdt; spi-gpio adds no delay of its own */
+			/*
+			 * PD13 DISPLAY_RESET, low resets: vdrv st7796u_prepare drives the raw line
+			 * high, low, high with the vendor's flag 0. Mainline polarity: logical 1 = in reset.
+			 */
+			reset-gpios = <&gpiod 13 GPIO_ACTIVE_LOW>;
+			power-supply = <&disp_power>;
+			backlight = <&backlight>;
+
+			port {
+				panel_in: endpoint {
+					remote-endpoint = <&ltdc_out>;
+				};
+			};
+		};
+	};
+};
+
+/* ---- Pin groups: vdt /soc/pin-controller@50002000/<group>, decoded from its pinmux words ---- */
+
+&pinctrl {
+	adc_hem_pins: adc-hem-0 {	/* vdt adc1_ux-ain-0 */
+		pins {
+			pinmux = <STM32_PINMUX('B', 0, ANALOG)>,	/* DDD_IN_A, ADC2 in9 */
+				 <STM32_PINMUX('C', 0, ANALOG)>,	/* NTC1, ADC2 in10 */
+				 <STM32_PINMUX('F', 13, ANALOG)>;	/* AGSA_DRV_VPROPI, ADC2 in2 */
+		};
+	};
+
+	ltdc_hem_pins: ltdc-hem-0 {	/* vdt ltdc-ux-0 */
+		pins {
+			pinmux = <STM32_PINMUX('E', 14, AF14)>,
+				 <STM32_PINMUX('I', 10, AF14)>,
+				 <STM32_PINMUX('I', 9, AF14)>,
+				 <STM32_PINMUX('E', 13, AF14)>,
+				 <STM32_PINMUX('H', 9, AF14)>,
+				 <STM32_PINMUX('H', 10, AF14)>,
+				 <STM32_PINMUX('H', 11, AF14)>,
+				 <STM32_PINMUX('H', 12, AF14)>,
+				 <STM32_PINMUX('E', 15, AF14)>,
+				 <STM32_PINMUX('H', 13, AF14)>,
+				 <STM32_PINMUX('E', 11, AF14)>,
+				 <STM32_PINMUX('H', 15, AF14)>,
+				 <STM32_PINMUX('H', 4, AF9)>,
+				 <STM32_PINMUX('I', 1, AF14)>,
+				 <STM32_PINMUX('G', 8, AF14)>,
+				 <STM32_PINMUX('D', 10, AF14)>,
+				 <STM32_PINMUX('E', 12, AF14)>,
+				 <STM32_PINMUX('A', 3, AF14)>,
+				 <STM32_PINMUX('I', 6, AF14)>,
+				 <STM32_PINMUX('D', 8, AF14)>;
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+	};
+
+	ltdc_hem_sleep_pins: ltdc-hem-sleep-0 {	/* vdt ltdc-ux-1 */
+		pins {
+			pinmux = <STM32_PINMUX('E', 14, ANALOG)>,
+				 <STM32_PINMUX('I', 10, ANALOG)>,
+				 <STM32_PINMUX('I', 9, ANALOG)>,
+				 <STM32_PINMUX('E', 13, ANALOG)>,
+				 <STM32_PINMUX('H', 9, ANALOG)>,
+				 <STM32_PINMUX('H', 10, ANALOG)>,
+				 <STM32_PINMUX('H', 11, ANALOG)>,
+				 <STM32_PINMUX('H', 12, ANALOG)>,
+				 <STM32_PINMUX('E', 15, ANALOG)>,
+				 <STM32_PINMUX('H', 13, ANALOG)>,
+				 <STM32_PINMUX('E', 11, ANALOG)>,
+				 <STM32_PINMUX('H', 15, ANALOG)>,
+				 <STM32_PINMUX('H', 4, ANALOG)>,
+				 <STM32_PINMUX('I', 1, ANALOG)>,
+				 <STM32_PINMUX('G', 8, ANALOG)>,
+				 <STM32_PINMUX('D', 10, ANALOG)>,
+				 <STM32_PINMUX('E', 12, ANALOG)>,
+				 <STM32_PINMUX('A', 3, ANALOG)>,
+				 <STM32_PINMUX('I', 6, ANALOG)>,
+				 <STM32_PINMUX('D', 8, ANALOG)>;
+		};
+	};
+
+	pwm1_hem_pins: pwm1-hem-0 {	/* vdt pwm1-0: TIM1_CH4 on PA11, the adjustment motor */
+		pins {
+			pinmux = <STM32_PINMUX('A', 11, AF1)>;
+			bias-pull-down;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+	};
+
+	pwm1_hem_sleep_pins: pwm1-hem-sleep-0 {	/* vdt pwm1-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('A', 11, ANALOG)>;
+		};
+	};
+
+	pwm2_hem_pins: pwm2-hem-0 {	/* vdt pwm2-0: TIM2_CH3 on PA2 MOTOR_ON, the grind motor */
+		pins {
+			pinmux = <STM32_PINMUX('A', 2, AF1)>;
+			bias-pull-down;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+	};
+
+	pwm4_hem_pins: pwm4-hem-0 {	/* vdt pwm4-0: TIM4_CH3 on PB8 DDD_IN_PWM, capture */
+		pins {
+			pinmux = <STM32_PINMUX('B', 8, AF2)>;
+			bias-disable;
+		};
+	};
+
+	tim8_hem_pins: tim8-hem-0 {	/* vdt pwm8-0: TIM8_CH1/CH2 on PC6 AGSA_SENSOR_A, PC7 */
+		pins {
+			pinmux = <STM32_PINMUX('C', 6, AF3)>,
+				 <STM32_PINMUX('C', 7, AF3)>;
+			bias-disable;
+		};
+	};
+
+	tim8_hem_sleep_pins: tim8-hem-sleep-0 {	/* vdt pwm8-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('C', 6, ANALOG)>,
+				 <STM32_PINMUX('C', 7, ANALOG)>;
+		};
+	};
+
+	pwm17_hem_pins: pwm17-hem-0 {	/* vdt pwm17-0: TIM17_CH1 on PB9 BKL_PWM */
+		pins {
+			pinmux = <STM32_PINMUX('B', 9, AF1)>;
+			bias-pull-down;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+	};
+
+	pwm17_hem_sleep_pins: pwm17-hem-sleep-0 {	/* vdt pwm17-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('B', 9, ANALOG)>;
+		};
+	};
+
+	sdmmc2_hem_b4_pins: sdmmc2-hem-b4-0 {	/* vdt sdmmc2_ux-b4-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('B', 14, AF9)>,	/* SDMMC2_D0 */
+				 <STM32_PINMUX('B', 15, AF9)>,	/* SDMMC2_D1 */
+				 <STM32_PINMUX('B', 3, AF9)>,	/* SDMMC2_D2 */
+				 <STM32_PINMUX('B', 4, AF9)>,	/* SDMMC2_D3 */
+				 <STM32_PINMUX('G', 6, AF10)>;	/* SDMMC2_CMD */
+			slew-rate = <1>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('E', 3, AF9)>;	/* SDMMC2_CK */
+			slew-rate = <2>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+	};
+
+	sdmmc2_hem_b4_od_pins: sdmmc2-hem-b4-od-0 {	/* vdt sdmmc2_ux-b4-od-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('B', 14, AF9)>,
+				 <STM32_PINMUX('B', 15, AF9)>,
+				 <STM32_PINMUX('B', 3, AF9)>,
+				 <STM32_PINMUX('B', 4, AF9)>;
+			slew-rate = <1>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('E', 3, AF9)>;
+			slew-rate = <2>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+		pins3 {
+			pinmux = <STM32_PINMUX('G', 6, AF10)>;
+			slew-rate = <1>;
+			drive-open-drain;
+			bias-pull-up;
+		};
+	};
+
+	sdmmc2_hem_b4_sleep_pins: sdmmc2-hem-b4-sleep-0 {	/* vdt sdmmc2_ux-b4-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('B', 14, ANALOG)>,
+				 <STM32_PINMUX('B', 15, ANALOG)>,
+				 <STM32_PINMUX('B', 3, ANALOG)>,
+				 <STM32_PINMUX('B', 4, ANALOG)>,
+				 <STM32_PINMUX('E', 3, ANALOG)>,
+				 <STM32_PINMUX('G', 6, ANALOG)>;
+		};
+	};
+
+	sdmmc2_hem_d47_pins: sdmmc2-hem-d47-0 {	/* vdt sdmmc2_ux-d47-0 */
+		pins {
+			pinmux = <STM32_PINMUX('A', 8, AF9)>,	/* SDMMC2_D4 */
+				 <STM32_PINMUX('A', 9, AF10)>,	/* SDMMC2_D5 */
+				 <STM32_PINMUX('E', 5, AF9)>,	/* SDMMC2_D6 */
+				 <STM32_PINMUX('D', 3, AF9)>;	/* SDMMC2_D7 */
+			slew-rate = <1>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+	};
+
+	sdmmc2_hem_d47_sleep_pins: sdmmc2-hem-d47-sleep-0 {	/* vdt sdmmc2_ux-d47-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('A', 8, ANALOG)>,
+				 <STM32_PINMUX('A', 9, ANALOG)>,
+				 <STM32_PINMUX('E', 5, ANALOG)>,
+				 <STM32_PINMUX('D', 3, ANALOG)>;
+		};
+	};
+
+	sdmmc3_hem_b4_pins: sdmmc3-hem-b4-0 {	/* vdt sdmmc3_ux-b4-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('D', 1, AF10)>,	/* SDMMC3_D0 */
+				 <STM32_PINMUX('D', 4, AF10)>,	/* SDMMC3_D1 */
+				 <STM32_PINMUX('D', 5, AF10)>,	/* SDMMC3_D2 */
+				 <STM32_PINMUX('D', 7, AF10)>,	/* SDMMC3_D3 */
+				 <STM32_PINMUX('F', 1, AF9)>;	/* SDMMC3_CMD */
+			slew-rate = <0>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('G', 15, AF10)>;	/* SDMMC3_CK */
+			slew-rate = <0>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+	};
+
+	sdmmc3_hem_b4_od_pins: sdmmc3-hem-b4-od-0 {	/* vdt sdmmc3_ux-b4-od-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('D', 1, AF10)>,
+				 <STM32_PINMUX('D', 4, AF10)>,
+				 <STM32_PINMUX('D', 5, AF10)>,
+				 <STM32_PINMUX('D', 7, AF10)>;
+			slew-rate = <0>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('G', 15, AF10)>;
+			slew-rate = <0>;
+			drive-push-pull;
+			bias-pull-up;
+		};
+		pins3 {
+			pinmux = <STM32_PINMUX('F', 1, AF9)>;
+			slew-rate = <0>;
+			drive-open-drain;
+			bias-pull-up;
+		};
+	};
+
+	sdmmc3_hem_b4_sleep_pins: sdmmc3-hem-b4-sleep-0 {	/* vdt sdmmc3_ux-b4-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('D', 1, ANALOG)>,
+				 <STM32_PINMUX('D', 4, ANALOG)>,
+				 <STM32_PINMUX('D', 5, ANALOG)>,
+				 <STM32_PINMUX('D', 7, ANALOG)>,
+				 <STM32_PINMUX('G', 15, ANALOG)>,
+				 <STM32_PINMUX('F', 1, ANALOG)>;
+		};
+	};
+
+	uart4_hem_pins: uart4-hem-0 {	/* vdt uart4_ux-0: console */
+		pins1 {
+			pinmux = <STM32_PINMUX('G', 11, AF6)>;	/* UART4_TX */
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('B', 2, AF8)>;	/* UART4_RX */
+			bias-disable;
+		};
+	};
+
+	uart4_hem_idle_pins: uart4-hem-idle-0 {	/* vdt uart4_ux-idle-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('G', 11, ANALOG)>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('B', 2, AF8)>;
+			bias-disable;
+		};
+	};
+
+	uart4_hem_sleep_pins: uart4-hem-sleep-0 {	/* vdt uart4_ux-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('G', 11, ANALOG)>,
+				 <STM32_PINMUX('B', 2, ANALOG)>;
+		};
+	};
+
+	uart5_hem_pins: uart5-hem-0 {	/* vdt uart5-0: radio module messages */
+		pins1 {
+			pinmux = <STM32_PINMUX('B', 13, AF14)>;	/* UART5_TX */
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('B', 12, AF14)>;	/* UART5_RX */
+			bias-disable;
+		};
+	};
+
+	uart5_hem_idle_pins: uart5-hem-idle-0 {	/* vdt uart5-idle-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('B', 13, ANALOG)>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('B', 12, AF14)>;
+			bias-disable;
+		};
+	};
+
+	uart5_hem_sleep_pins: uart5-hem-sleep-0 {	/* vdt uart5-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('B', 13, ANALOG)>,
+				 <STM32_PINMUX('B', 12, ANALOG)>;
+		};
+	};
+
+	uart7_hem_pins: uart7-hem-0 {	/* vdt uart7-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('E', 8, AF7)>;	/* UART7_TX */
+			bias-pull-up;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('E', 7, AF7)>;	/* UART7_RX */
+			bias-pull-up;
+		};
+	};
+
+	uart7_hem_idle_pins: uart7-hem-idle-0 {	/* vdt uart7-idle-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('E', 8, ANALOG)>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('E', 7, AF7)>;
+			bias-disable;
+		};
+	};
+
+	uart7_hem_sleep_pins: uart7-hem-sleep-0 {	/* vdt uart7-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('E', 8, ANALOG)>,
+				 <STM32_PINMUX('E', 7, ANALOG)>;
+		};
+	};
+
+	uart8_hem_pins: uart8-hem-0 {	/* vdt uart8-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('E', 1, AF8)>;	/* UART8_TX */
+			bias-pull-up;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('E', 0, AF8)>;	/* UART8_RX */
+			bias-pull-up;
+		};
+	};
+
+	uart8_hem_idle_pins: uart8-hem-idle-0 {	/* vdt uart8-idle-0 */
+		pins1 {
+			pinmux = <STM32_PINMUX('E', 1, ANALOG)>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('E', 0, AF8)>;
+			bias-disable;
+		};
+	};
+
+	uart8_hem_sleep_pins: uart8-hem-sleep-0 {	/* vdt uart8-sleep-0 */
+		pins {
+			pinmux = <STM32_PINMUX('E', 1, ANALOG)>,
+				 <STM32_PINMUX('E', 0, ANALOG)>;
+		};
+	};
+
+	usart3_hem_pins: usart3-hem-0 {	/* vdt usart3-0: radio module flashing */
+		pins1 {
+			pinmux = <STM32_PINMUX('B', 10, AF7)>;	/* USART3_TX */
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('D', 9, AF7)>;	/* USART3_RX */
+			bias-disable;
+		};
+	};
+};
+
+&pinctrl_z {
+	i2c4_hem_pins: i2c4-hem-0 {	/* vdt i2c4_ux-0 */
+		pins {
+			pinmux = <STM32_PINMUX('Z', 4, AF6)>,	/* I2C4_SCL */
+				 <STM32_PINMUX('Z', 5, AF6)>;	/* I2C4_SDA */
+			bias-disable;
+			drive-open-drain;
+			slew-rate = <0>;
+		};
+	};
+
+	i2c4_hem_sleep_pins: i2c4-hem-sleep-0 {	/* vdt i2c4-1 */
+		pins {
+			pinmux = <STM32_PINMUX('Z', 4, ANALOG)>,
+				 <STM32_PINMUX('Z', 5, ANALOG)>;
+		};
+	};
+};
+
+/* ---- GPIO line names: vdt gpio-line-names, bank by bank ---- */
+
+&gpioa {
+	/* PA12/PA13: the name AGSA_DRV_PHASE is on PA12, the line the LED drives (see /leds) */
+	gpio-line-names = "#PMIC_IRQ", "GBW_RDY", "MOTOR_ON", "", "#ENCODER_B", "", "", "",
+			  "", "", "OTG_ID", "", "AGSA_DRV_PHASE", "", "", "";
+};
+
+&gpiob {
+	gpio-line-names = "DDD_IN_A", "", "", "", "", "", "", "",
+			  "DDD_IN_PWM", "BKL_PWM", "", "HOPPER_SWITCH", "", "", "", "";
+};
+
+&gpioc {
+	gpio-line-names = "NTC1", "", "", "", "", "", "AGSA_SENSOR_A", "",
+			  "", "", "", "", "", "PMIC_WAKEUP", "", "";
+};
+
+&gpiod {
+	gpio-line-names = "", "", "", "", "", "", "", "",
+			  "", "", "", "#ESP_BOOT", "#ESP_RES", "DISPLAY_RESET", "", "";
+};
+
+&gpiof {
+	gpio-line-names = "#SD1_CD", "", "", "#DISP_POW", "", "AGSA_DRV_MODE1", "AGSA_DRV_MODE2", "#AGSA_DRV_nSLEEP",
+			  "", "", "", "", "", "AGSA_DRV_VPROPI", "", "";
+};
+
+&gpiog {
+	gpio-line-names = "", "", "", "DDD_CONF", "", "", "", "",
+			  "", "", "", "", "", "#ENCODER_BTN", "", "";
+};
+
+&gpioh {
+	gpio-line-names = "", "", "", "USB_OTG_PWR", "", "USB_OTG_OC", "", "",
+			  "", "", "", "", "", "", "", "";
+};
+
+&gpioi {
+	/* 12 lines in this package; the vendor's four further empty names are dropped */
+	gpio-line-names = "", "", "", "", "", "", "", "",
+			  "#AGSA_DRV_nFAULT", "", "", "#SPI_CS1";
+};
+
+&gpioz {
+	gpio-line-names = "", "", "", "#SPI1_CS", "", "", "#BUTTON1", "#BUTTON2";
+};
+
+/* ---- Power: vdt /soc/i2c@5c002000/stpmic@33 ---- */
+
+&i2c4 {
+	pinctrl-names = "default", "sleep";
+	pinctrl-0 = <&i2c4_hem_pins>;
+	pinctrl-1 = <&i2c4_hem_sleep_pins>;
+	i2c-scl-rising-time-ns = <185>;
+	i2c-scl-falling-time-ns = <20>;
+	i2c-analog-filter;
+	status = "okay";
+	/* vdt: no DMA on this bus; spares DMA streams */
+	/delete-property/dmas;
+	/delete-property/dma-names;
+
+	pmic: stpmic@33 {
+		compatible = "st,stpmic1";
+		reg = <0x33>;
+		/* PA0 #PMIC_IRQ, falling (vdt: the same pin through exti-pwr 55) */
+		interrupts-extended = <&gpioa 0 IRQ_TYPE_EDGE_FALLING>;
+		interrupt-controller;
+		#interrupt-cells = <2>;
+		status = "okay";
+
+		regulators {
+			compatible = "st,stpmic1-regulators";
+			ldo3-supply = <&vdd_ddr>;
+			ldo6-supply = <&v3v3>;
+			pwr_sw1-supply = <&bst_out>;
+			pwr_sw2-supply = <&bst_out>;
+
+			vddcore: buck1 {
+				regulator-name = "vddcore";
+				regulator-min-microvolt = <1250000>;
+				regulator-max-microvolt = <1350000>;
+				regulator-always-on;
+				regulator-initial-mode = <0>;
+				regulator-over-current-protection;
+			};
+
+			vdd_ddr: buck2 {
+				regulator-name = "vdd_ddr";
+				regulator-min-microvolt = <1350000>;
+				regulator-max-microvolt = <1350000>;
+				regulator-always-on;
+				regulator-initial-mode = <0>;
+				regulator-over-current-protection;
+			};
+
+			vdd: buck3 {
+				regulator-name = "vdd";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-always-on;
+				st,mask-reset;
+				regulator-initial-mode = <0>;
+				regulator-over-current-protection;
+			};
+
+			v3v3: buck4 {
+				regulator-name = "v3v3";
+				regulator-min-microvolt = <3400000>;	/* vdt: 3.4 V */
+				regulator-max-microvolt = <3400000>;
+				regulator-always-on;
+				regulator-over-current-protection;
+				regulator-initial-mode = <0>;
+			};
+
+			vtt_ddr: ldo3 {
+				regulator-name = "vtt_ddr";
+				regulator-min-microvolt = <500000>;
+				regulator-max-microvolt = <750000>;
+				regulator-always-on;
+				regulator-over-current-protection;
+			};
+
+			vdd_usb: ldo4 {
+				regulator-name = "vdd_usb";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-always-on;
+				interrupts = <IT_CURLIM_LDO4 0>;
+			};
+
+			v1v8: ldo6 {
+				regulator-name = "v1v8";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+				interrupts = <IT_CURLIM_LDO6 0>;
+			};
+
+			vref_ddr: vref_ddr {
+				regulator-name = "vref_ddr";
+				regulator-always-on;	/* vdt also over-current-protection, which this switch does not have */
+			};
+
+			bst_out: boost {
+				regulator-name = "bst_out";
+				interrupts = <IT_OCP_BOOST 0>;
+			};
+
+			vbus_otg: pwr_sw1 {
+				regulator-name = "vbus_otg";
+				interrupts = <IT_OCP_OTG 0>;
+				regulator-active-discharge = <1>;
+			};
+
+			vbus_sw: pwr_sw2 {
+				regulator-name = "vbus_sw";
+				interrupts = <IT_OCP_SWOUT 0>;
+				regulator-active-discharge = <1>;
+			};
+		};
+	};
+};
+
+/* ---- Serial: vdt /soc/serial@* ---- */
+
+&uart4 {	/* ttySTM0, console */
+	pinctrl-names = "default", "sleep", "idle";
+	pinctrl-0 = <&uart4_hem_pins>;
+	pinctrl-1 = <&uart4_hem_sleep_pins>;
+	pinctrl-2 = <&uart4_hem_idle_pins>;
+	/delete-property/dmas;		/* vdt: no DMA on the console */
+	/delete-property/dma-names;
+	status = "okay";
+};
+
+&uart5 {	/* ttySTM1, the radio module's JSON lines at 576000; DMA as vdt */
+	pinctrl-names = "default", "sleep", "idle";
+	pinctrl-0 = <&uart5_hem_pins>;
+	pinctrl-1 = <&uart5_hem_sleep_pins>;
+	pinctrl-2 = <&uart5_hem_idle_pins>;
+	status = "okay";
+};
+
+&uart7 {	/* ttySTM2, enabled as stock; its use on the board is not known */
+	pinctrl-names = "default", "sleep", "idle";
+	pinctrl-0 = <&uart7_hem_pins>;
+	pinctrl-1 = <&uart7_hem_sleep_pins>;
+	pinctrl-2 = <&uart7_hem_idle_pins>;
+	/delete-property/dmas;
+	/delete-property/dma-names;
+	status = "okay";
+};
+
+&uart8 {	/* ttySTM4, enabled as stock; its use on the board is not known */
+	pinctrl-names = "default", "sleep", "idle";
+	pinctrl-0 = <&uart8_hem_pins>;
+	pinctrl-1 = <&uart8_hem_sleep_pins>;
+	pinctrl-2 = <&uart8_hem_idle_pins>;
+	/delete-property/dmas;
+	/delete-property/dma-names;
+	status = "okay";
+};
+
+&usart3 {	/* ttySTM5, flashing the radio module at 115200; DMA as vdt */
+	pinctrl-names = "default";
+	pinctrl-0 = <&usart3_hem_pins>;
+	status = "okay";
+};
+
+/* ---- Storage and radio: vdt /soc/sdmmc@58007000, /soc/sdmmc@48004000 ---- */
+
+&sdmmc2 {	/* eMMC, 8 bits (hw "Storage") */
+	pinctrl-names = "default", "opendrain", "sleep";
+	pinctrl-0 = <&sdmmc2_hem_b4_pins &sdmmc2_hem_d47_pins>;
+	pinctrl-1 = <&sdmmc2_hem_b4_od_pins &sdmmc2_hem_d47_pins>;
+	pinctrl-2 = <&sdmmc2_hem_b4_sleep_pins &sdmmc2_hem_d47_sleep_pins>;
+	non-removable;
+	no-sd;
+	no-sdio;
+	st,neg-edge;
+	bus-width = <8>;
+	vmmc-supply = <&v3v3>;
+	vqmmc-supply = <&v3v3>;
+	mmc-ddr-3_3v;
+	status = "okay";
+};
+
+&sdmmc3 {	/* the ESP32 radio module over SDIO, 4 bits; its driver is out of tree (hw "Module") */
+	pinctrl-names = "default", "opendrain", "sleep";
+	pinctrl-0 = <&sdmmc3_hem_b4_pins>;
+	pinctrl-1 = <&sdmmc3_hem_b4_od_pins>;
+	pinctrl-2 = <&sdmmc3_hem_b4_sleep_pins>;
+	/*
+	 * broken-cd as vdt, not non-removable: the module is reset through PD12 #ESP_RES by its
+	 * driver, after which the card has to be found again; with polling the host sees it
+	 * come back, where non-removable scans once at boot only.
+	 */
+	broken-cd;
+	st,neg-edge;
+	bus-width = <4>;
+	no-1-8-v;
+	/*
+	 * Not in vdt: the card's interrupt on DAT1, which the SDMMC's stm32_sdmmcv2 variant takes in Linux 7.3.
+	 * Without it the kernel polls the card every 10 ms (ksdioirqd), each packet waits for the next poll,
+	 * and the Wi-Fi moved 140 KB/s with pings of 24 to 59 ms [live].
+	 */
+	cap-sdio-irq;
+	vmmc-supply = <&v3v3>;
+	status = "okay";
+};
+
+/* ---- Analog: vdt /soc/adc@48003000 (hw "The load cell", "Four slow analog inputs") ---- */
+
+&adc {
+	pinctrl-names = "default";
+	pinctrl-0 = <&adc_hem_pins>;
+	vdd-supply = <&vdd>;
+	vdda-supply = <&v3v3>;
+	vref-supply = <&adc2v5>;
+	status = "okay";
+};
+
+&adc1 {	/* adc@0: the load cell, one differential channel in1-in1 */
+	status = "okay";
+
+	channel@1 {
+		reg = <1>;
+		diff-channels = <1 1>;		/* vdt st,adc-diff-channels = <1 1> */
+		st,min-sample-time-ns = <300>;	/* vdt st,min-sample-time-nsecs */
+	};
+};
+
+&adc2 {	/* adc@100: in2, in9, in10, in12 in this order; vrefint nvmem cell from the dtsi */
+	/*
+	 * The dtsi's internal channels are removed so the device has the stock's four channels
+	 * and scan order exactly (hw: index 0..3 = in2, in9, in10, in12).
+	 */
+	status = "okay";
+	/delete-node/ channel@13;
+	/delete-node/ channel@14;
+
+	channel@2 {
+		reg = <2>;			/* PF13 AGSA_DRV_VPROPI */
+		st,min-sample-time-ns = <300>;
+	};
+
+	channel@9 {
+		reg = <9>;			/* PB0 DDD_IN_A */
+		st,min-sample-time-ns = <300>;
+	};
+
+	channel@10 {
+		reg = <10>;			/* PC0 NTC1 */
+		st,min-sample-time-ns = <300>;
+	};
+
+	channel@12 {
+		reg = <12>;			/* internal: the SoC's temperature sensor */
+		/*
+		 * Not one of the driver's known internal channels, so the driver does not switch
+		 * the sensor on: the program sets VSENSEEN, bit 23 of the common register at
+		 * 0x48003308, itself, as the stock does (hw). The label only names the channel.
+		 */
+		label = "vtemp";
+		st,min-sample-time-ns = <300>;
+	};
+};
+
+/* ---- Timers: vdt /soc/timer@* ---- */
+
+/*
+ * The DMA streams are shared by all (16 in all) and every enabled timer would claim all of its
+ * own at probe; the vendor kept DMA only where used (TIM4 ch3), and so does this.
+ */
+
+&timers1 {	/* TIM1: the adjustment motor's PWM, channel index 3 (TIM1_CH4, PA11); hw "Run" */
+	/delete-property/dmas;
+	/delete-property/dma-names;
+	status = "okay";
+
+	pwm {
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&pwm1_hem_pins>;
+		pinctrl-1 = <&pwm1_hem_sleep_pins>;
+		status = "okay";
+	};
+};
+
+&timers2 {	/* TIM2: the grind motor's one-pulse on TIM2_CH3, PA2 MOTOR_ON; hw "The grind motor" */
+	/delete-property/dmas;
+	/delete-property/dma-names;
+	status = "okay";
+
+	/*
+	 * The vendor's one-pulse driver is in no open kernel; the program writes TIM2's and
+	 * TIM3's registers through /dev/mem. The timer's kernel clock (TIM2_K) is only enabled
+	 * by a child driver while it is in use, and clk_disable_unused gates it at boot. This
+	 * counter child is enabled for that reason only: writing 1 to its count0/enable takes a
+	 * clock reference (clk_enable) and keeps TIM2's clock on; it never takes it to 0. It
+	 * also owns PA2's pin mux, applied at its probe (AF1, output off while CC3E is 0).
+	 */
+	counter {
+		pinctrl-names = "default";
+		pinctrl-0 = <&pwm2_hem_pins>;
+		status = "okay";
+	};
+};
+
+&timers3 {	/* TIM3: the trigger of adc@0, tim3_trgo; the stock gates TIM2 by it, ours does not; counter as vdt */
+	/delete-property/dmas;
+	/delete-property/dma-names;
+	status = "okay";
+
+	timer@2 {
+		status = "okay";
+	};
+
+	counter {
+		status = "okay";
+	};
+};
+
+&timers4 {	/* TIM4 at 40002000 (hw calls it TIM5): PWM with capture on PB8, index 2 = CH3 */
+	dmas = <&dmamux1 31 0x400 0x1>;		/* vdt: TIM4_CH3 only, the capture's stream */
+	dma-names = "ch3";
+	status = "okay";
+
+	pwm {
+		pinctrl-names = "default";
+		pinctrl-0 = <&pwm4_hem_pins>;
+		status = "okay";
+	};
+};
+
+&timers6 {	/* TIM6: the trigger of adc@100, tim6_trgo; counter as vdt */
+	/delete-property/dmas;
+	/delete-property/dma-names;
+	status = "okay";
+
+	timer@5 {
+		status = "okay";
+	};
+
+	counter {
+		status = "okay";
+	};
+};
+
+&timers8 {	/* TIM8: the adjustment's position, quadrature on PC6/PC7; hw "TIM8 as a quadrature counter" */
+	/delete-property/dmas;
+	/delete-property/dma-names;
+	status = "okay";
+
+	counter {
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&tim8_hem_pins>;
+		pinctrl-1 = <&tim8_hem_sleep_pins>;
+		status = "okay";
+	};
+};
+
+&timers17 {	/* TIM17: the backlight's PWM on PB9 */
+	/delete-property/dmas;
+	/delete-property/dma-names;
+	status = "okay";
+
+	pwm17: pwm {
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&pwm17_hem_pins>;
+		pinctrl-1 = <&pwm17_hem_sleep_pins>;
+		status = "okay";
+	};
+};
+
+/* ---- Watchdog: vdt /soc/watchdog@5a002000; hw "Watchdog" 32 s ---- */
+
+&iwdg2 {
+	timeout-sec = <32>;
+	status = "okay";
+};
+
+/* ---- Display: vdt /soc/display-controller@5a001000 ---- */
+
+&ltdc {
+	pinctrl-names = "default", "sleep";
+	pinctrl-0 = <&ltdc_hem_pins>;
+	pinctrl-1 = <&ltdc_hem_sleep_pins>;
+	status = "okay";
+
+	port {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/*
+		 * The vendor's tree has the panel on endpoint@1. Mainline's ltdc looks up endpoints 0 up to their
+		 * count, so a single endpoint must be 0 or the panel is never found ("Cannot find any crtc or
+		 * sizes" [live] 2026-12-03). The bus format comes from the panel.
+		 */
+		ltdc_out: endpoint@0 {
+			reg = <0>;
+			remote-endpoint = <&panel_in>;
+		};
+	};
+};
+
+/* ---- USB: vdt /soc/usbh-*, /soc/usb-otg@49000000, /soc/usbphyc@5a006000, /usb-phy-tuning ---- */
+
+&usbphyc {	/* the 3.3 V supply is each port's phy-supply in this binding (vdt vdd3v3-supply) */
+	status = "okay";
+};
+
+&usbphyc_port0 {
+	phy-supply = <&vdd_usb>;
+	st,tune-hs-dc-level = <2>;
+	st,enable-fs-rftime-tuning;
+	st,enable-hs-rftime-reduction;
+	st,trim-hs-current = <15>;
+	st,trim-hs-impedance = <1>;
+	st,tune-squelch-level = <3>;
+	st,tune-hs-rx-offset = <2>;
+	st,no-lsfs-sc;
+};
+
+&usbphyc_port1 {
+	phy-supply = <&vdd_usb>;
+	st,tune-hs-dc-level = <2>;
+	st,enable-fs-rftime-tuning;
+	st,enable-hs-rftime-reduction;
+	st,trim-hs-current = <15>;
+	st,trim-hs-impedance = <1>;
+	st,tune-squelch-level = <3>;
+	st,tune-hs-rx-offset = <2>;
+	st,no-lsfs-sc;
+};
+
+&usbh_ohci {
+	status = "okay";
+};
+
+&usbh_ehci {
+	status = "okay";
+};
+
+&usbotg_hs {	/* vdt: OTG on usbphyc port 1, ID on OTG_ID PA10, VBUS through USB_OTG_PWR PH3 */
+	phys = <&usbphyc_port1 0>;
+	phy-names = "usb2-phy";
+	dr_mode = "otg";
+	usb33d-supply = <&usb33>;
+	vbus-supply = <&usb_otg_vbus>;
+	status = "okay";
+};

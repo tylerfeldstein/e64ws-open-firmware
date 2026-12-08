@@ -1,0 +1,4 @@
+#!/bin/sh
+# The virtual grinder's U-Boot environment: fw_setenv NAME VALUE, a file a variable under /virtual/uboot.
+mkdir -p /virtual/uboot
+printf '%s\n' "$2" > "/virtual/uboot/$1"

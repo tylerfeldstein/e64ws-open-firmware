@@ -1,0 +1,7 @@
+# The grinder module's own partition table, read from its flash at 0x8000 [live]: ours is built to it, and only the
+# app at 0x10000 is ever written, so the chip's bootloader and this table stay as they are.
+# Name,     Type, SubType, Offset,   Size
+nvs,        data, nvs,     0x9000,   0x4000
+phy_init,   data, phy,     0xf000,   0x1000
+factory,    app,  factory, 0x10000,  0x200000
+spiflash,   data, fat,     0x210000, 0x100000

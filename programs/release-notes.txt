@@ -1,0 +1,1 @@
+Our own firmware for the E64 WS: the stock grinder's grinding, recipes, portafilters and menus, without the cloud.

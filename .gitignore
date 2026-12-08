@@ -1,0 +1,6 @@
+# What the builds put out: the system's image and the radio module's firmware.
+os/out/
+radio/out/
+
+.DS_Store
+__pycache__/

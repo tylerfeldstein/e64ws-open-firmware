@@ -1,0 +1,14 @@
+# Ours, on top of ESP-Hosted FG's own sdkconfig.defaults for the ESP32.
+# BLE only: Classic Bluetooth left out, since BTDM with Wi-Fi does not fit the ESP32's IRAM (344 bytes over) [bench].
+# Wi-Fi is whole; BLE is what the Data S speaks [live].
+CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
+# CONFIG_BTDM_CTRL_MODE_BTDM is not set
+# The flash as the module's own image header says it: DIO, 40 MHz, 4 MB [live]; the chip holds 8 MB.
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_40M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# The module's crystal [live].
+CONFIG_XTAL_FREQ_40=y
+# The chip's own partition table.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

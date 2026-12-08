@@ -1,0 +1,5 @@
+source "$BR2_EXTERNAL_COFFEE_PATH/package/coffee-panel/Config.in"
+source "$BR2_EXTERNAL_COFFEE_PATH/package/coffee-programs/Config.in"
+source "$BR2_EXTERNAL_COFFEE_PATH/package/coffee-esp-hosted/Config.in"
+source "$BR2_EXTERNAL_COFFEE_PATH/package/coffee-lvgl/Config.in"
+source "$BR2_EXTERNAL_COFFEE_PATH/package/coffee-mongoose/Config.in"

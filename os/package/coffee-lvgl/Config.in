@@ -1,0 +1,6 @@
+config BR2_PACKAGE_COFFEE_LVGL
+	bool "coffee-lvgl"
+	help
+	  LVGL 9.6.0, the graphics library the screen program draws
+	  with, as its source: coffee-programs builds it with our own
+	  lv_conf.h.

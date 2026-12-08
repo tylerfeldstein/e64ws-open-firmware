@@ -1,0 +1,79 @@
+#!/bin/sh
+# Our data partition: the database and what an update stages, on a partition of their own, so that an update, which
+# writes a whole root filesystem, keeps them (../../../../../guide/00-from-stock.md, "Phase 2: the replacement"). It is the stock's partition 10, labelled `db`
+# in the stock system, 2.7 GB (the hardware map, "Storage"), made ours: ext4, labelled `coffee-data`.
+# The partition table is never changed; the replacement, with me there, formats partition 10 once.
+#
+#   coffee-data status              the partition labelled coffee-data, whether it is mounted, and its free space
+#   coffee-data mount               at a boot: that partition checked (e2fsck -p) and mounted at /data, its folders made:
+#                                   /data/coffee (the database), /data/update (a package being uploaded or staged),
+#                                   /data/stock (the stock's files the replacement carried over, for the one-time import)
+#   coffee-data format DEVICE       what `format DEVICE --yes` would do, and whether it would be refused. Writes nothing
+#   coffee-data format DEVICE --yes DEVICE made our data partition, its contents lost: refused unless DEVICE is labelled
+#                                   db (the stock's) or coffee-data, and is not mounted, the root, the boot partition or a slot
+#
+# For the bench: COFFEE_DATA_DEVICE names the partition instead of a search by label, COFFEE_DATA_DIR the mount point.
+label=coffee-data
+dir=${COFFEE_DATA_DIR:-/data}
+
+labelled() { blkid | sed -n "s/^\([^:]*\):.*LABEL=\"$1\".*/\1/p" | head -n 1; }
+device() { if [ -n "${COFFEE_DATA_DEVICE:-}" ]; then echo "$COFFEE_DATA_DEVICE"; else labelled $label; fi; }
+label_of() { blkid "$1" 2> /dev/null | sed -n 's/.*LABEL="\([^"]*\)".*/\1/p'; }
+mounted() { grep -q "^$1 " /proc/mounts 2> /dev/null; }
+
+case "${1:-}" in
+status)
+	dev=$(device)
+	if [ -z "$dev" ]; then
+		echo "no partition labelled $label: the database is on the root filesystem"
+		exit 1
+	fi
+	if grep -q " $dir " /proc/mounts 2> /dev/null; then
+		echo "$dev ($label) mounted at $dir: $(df -k "$dir" | awk 'NR == 2 { print int($4 / 1024) " MB free of " int($2 / 1024) " MB" }')"
+	else
+		echo "$dev ($label), not mounted"
+	fi
+	;;
+mount)
+	dev=$(device)
+	[ -n "$dev" ] || { echo "no partition labelled $label"; exit 1; }
+	# e2fsck -p mends what it may mend alone; 4 and above is what it may not, and the partition is not mounted.
+	timeout 120 e2fsck -p "$dev"
+	fsck=$?
+	if [ $fsck -ge 4 ]; then
+		echo "e2fsck found what it may not mend alone ($fsck): $dev is not mounted"
+		exit 1
+	fi
+	mkdir -p "$dir"
+	mount -t ext4 -o noatime "$dev" "$dir" || { echo "$dev did not mount"; exit 1; }
+	mkdir -p "$dir/coffee" "$dir/update" "$dir/stock"
+	echo "$dev mounted at $dir (e2fsck $fsck)"
+	;;
+format)
+	dev=${2:-}
+	[ -b "$dev" ] || [ -f "$dev" ] || { echo "format DEVICE: no such device: $dev"; exit 2; }
+	was=$(label_of "$dev")
+	root=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^root=//p')
+	why=
+	case "$dev" in
+		/dev/mmcblk1p1|/dev/mmcblk1p4|/dev/mmcblk1p5) why="$dev is the boot partition or a slot" ;;
+	esac
+	[ "$dev" = "$root" ] && why="$dev is the root filesystem"
+	mounted "$dev" && why="$dev is mounted"
+	[ "$was" = db ] || [ "$was" = $label ] || why="$dev is labelled '${was}', neither db nor $label"
+	if [ -n "$why" ]; then
+		echo "refused: $why"
+		exit 1
+	fi
+	if [ "${3:-}" != --yes ]; then
+		echo "would make $dev, labelled '$was', our data partition: mkfs.ext4 -L $label, everything on it lost. Add --yes"
+		exit 0
+	fi
+	timeout 300 mkfs.ext4 -q -F -L $label "$dev" || { echo "mkfs.ext4 failed on $dev"; exit 1; }
+	echo "$dev is our data partition, labelled $(label_of "$dev")"
+	;;
+*)
+	awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"
+	exit 2
+	;;
+esac

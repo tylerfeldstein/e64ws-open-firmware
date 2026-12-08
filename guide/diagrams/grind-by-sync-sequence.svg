@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <style>
+    .title{font-size:18px;font-weight:700;fill:#0f172a}
+    .actor{fill:#f1f5f9;stroke:#334155;stroke-width:2}
+    .h{font-size:13px;font-weight:700;fill:#0f172a}
+    .life{stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:4 4}
+    .msg{stroke:#2563eb;stroke-width:2;fill:none;marker-end:url(#m)}
+    .ret{stroke:#9333ea;stroke-width:2;fill:none;marker-end:url(#p)}
+    .m{font-size:11.5px;fill:#1e293b}
+    .note{font-size:11px;fill:#475569}
+    .nbox{fill:#fffbeb;stroke:#d97706;stroke-width:1.5}
+  </style>
+  <defs>
+    <marker id="m" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2563eb"/></marker>
+    <marker id="p" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#9333ea"/></marker>
+  </defs>
+
+  <text x="440" y="28" text-anchor="middle" class="title">Grind by Sync — one shot, one adjustment</text>
+
+  <!-- actors -->
+  <rect x="60"  y="50" width="180" height="40" rx="7" class="actor"/><text x="150" y="76" text-anchor="middle" class="h">Data S</text>
+  <rect x="350" y="50" width="200" height="40" rx="7" class="actor"/><text x="450" y="76" text-anchor="middle" class="h">coffee-ares (BLE)</text>
+  <rect x="650" y="50" width="180" height="40" rx="7" class="actor"/><text x="740" y="76" text-anchor="middle" class="h">coffee-control → burrs</text>
+
+  <line class="life" x1="150" y1="90" x2="150" y2="530"/>
+  <line class="life" x1="450" y1="90" x2="450" y2="530"/>
+  <line class="life" x1="740" y1="90" x2="740" y2="530"/>
+
+  <!-- connect -->
+  <path class="msg" d="M150,115 L448,115"/>
+  <text x="300" y="108" text-anchor="middle" class="m">find "WDGm_E64WS0001", connect, subscribe FFE2</text>
+
+  <path class="ret" d="M450,145 L152,145"/>
+  <text x="300" y="138" text-anchor="middle" class="m">notify 0x03: station id (grinder sends first)</text>
+
+  <path class="msg" d="M150,175 L448,175"/>
+  <text x="300" y="168" text-anchor="middle" class="m">0x8A: id accepted</text>
+
+  <!-- dose -->
+  <path class="ret" d="M450,210 L152,210"/>
+  <text x="300" y="203" text-anchor="middle" class="m">notify 0x20: R451 = dose count (per recipe grind)</text>
+
+  <!-- shot -->
+  <rect x="60" y="235" width="180" height="46" rx="7" class="nbox"/>
+  <text x="150" y="256" text-anchor="middle" class="note">brew a shot (≥9 s,</text>
+  <text x="150" y="272" text-anchor="middle" class="note">commercial-grinder preset)</text>
+
+  <rect x="60" y="292" width="180" height="46" rx="7" class="nbox"/>
+  <text x="150" y="313" text-anchor="middle" class="note">compare time vs target →</text>
+  <text x="150" y="329" text-anchor="middle" class="note">R452 dir · R454 size · R453++</text>
+
+  <!-- request -->
+  <path class="msg" d="M150,360 L448,360"/>
+  <text x="300" y="353" text-anchor="middle" class="m">0x20: R452=0/1/2, R453(++), R454=steps (≤16)</text>
+
+  <rect x="330" y="385" width="240" height="46" rx="7" class="nbox"/>
+  <text x="450" y="406" text-anchor="middle" class="note">R453 changed? → act once.</text>
+  <text x="450" y="422" text-anchor="middle" class="note">steps × µm/Step, capped at Largest Change</text>
+
+  <!-- apply -->
+  <path class="msg" d="M450,455 L738,455"/>
+  <text x="594" y="448" text-anchor="middle" class="m">apply to last dose's recipe DD</text>
+
+  <rect x="650" y="478" width="180" height="46" rx="7" class="nbox"/>
+  <text x="740" y="499" text-anchor="middle" class="note">whole µm, stock range,</text>
+  <text x="740" y="515" text-anchor="middle" class="note">at that recipe's next grind</text>
+
+  <text x="300" y="500" text-anchor="middle" class="note">If big, or size 16 (far off) → ask on the panel first (Yes applies, No skips).</text>
+</svg>

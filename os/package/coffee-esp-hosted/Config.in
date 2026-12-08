@@ -1,0 +1,6 @@
+config BR2_PACKAGE_COFFEE_ESP_HOSTED
+	bool "coffee-esp-hosted"
+	depends on BR2_LINUX_KERNEL
+	help
+	  The radio module's driver, Espressif's ESP-Hosted FG at release fg-v0.0.5,
+	  the generation the module's firmware speaks.

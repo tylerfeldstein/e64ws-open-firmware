@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <style>
+    .box{fill:#fff;stroke:#334155;stroke-width:2;rx:10}
+    .title{font-size:16px;font-weight:700;fill:#0f172a}
+    .sub{font-size:12px;fill:#475569}
+    .lbl{font-size:12px;fill:#334155;font-weight:600}
+    .inner{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.5}
+    .flow{stroke:#2563eb;stroke-width:2.5;fill:none;marker-end:url(#a)}
+    .ble{stroke:#9333ea;stroke-width:2.5;fill:none;marker-end:url(#p)}
+  </style>
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#2563eb"/></marker>
+    <marker id="p" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#9333ea"/></marker>
+  </defs>
+
+  <text x="450" y="28" text-anchor="middle" class="title" font-size="18">The whole system</text>
+
+  <!-- Mac -->
+  <rect x="30" y="70" width="210" height="240" rx="10" class="box"/>
+  <text x="135" y="98" text-anchor="middle" class="title">Your computer</text>
+  <rect x="50" y="118" width="170" height="36" rx="6" class="inner"/>
+  <text x="135" y="141" text-anchor="middle" class="sub">this repo + Docker build</text>
+  <rect x="50" y="164" width="170" height="36" rx="6" class="inner"/>
+  <text x="135" y="187" text-anchor="middle" class="sub">your signing key</text>
+  <rect x="50" y="210" width="170" height="36" rx="6" class="inner"/>
+  <text x="135" y="233" text-anchor="middle" class="sub">ssh key · browser</text>
+  <rect x="50" y="256" width="170" height="36" rx="6" class="inner"/>
+  <text x="135" y="279" text-anchor="middle" class="sub">signed .swu package</text>
+
+  <!-- Grinder -->
+  <rect x="330" y="60" width="300" height="300" rx="10" class="box"/>
+  <text x="480" y="88" text-anchor="middle" class="title">The grinder · STM32MP151A</text>
+  <rect x="350" y="108" width="260" height="72" rx="6" class="inner"/>
+  <text x="480" y="132" text-anchor="middle" class="lbl">our Linux + our programs</text>
+  <text x="480" y="152" text-anchor="middle" class="sub">control · screen · app · ares · bookoo</text>
+  <text x="480" y="170" text-anchor="middle" class="sub">one C++ project, LVGL panel</text>
+
+  <rect x="350" y="196" width="125" height="80" rx="6" class="inner"/>
+  <text x="412" y="222" text-anchor="middle" class="lbl">ESP32 radio</text>
+  <text x="412" y="242" text-anchor="middle" class="sub">(ours:</text>
+  <text x="412" y="258" text-anchor="middle" class="sub">Wi-Fi + BLE)</text>
+
+  <rect x="485" y="196" width="125" height="80" rx="6" class="inner"/>
+  <text x="547" y="222" text-anchor="middle" class="lbl">hardware</text>
+  <text x="547" y="242" text-anchor="middle" class="sub">burrs · scale</text>
+  <text x="547" y="258" text-anchor="middle" class="sub">panel · watchdog</text>
+
+  <rect x="350" y="292" width="260" height="46" rx="6" class="inner"/>
+  <text x="480" y="312" text-anchor="middle" class="lbl">A/B slots + data partition (eMMC)</text>
+  <text x="480" y="330" text-anchor="middle" class="sub">install the other slot; keep the running one</text>
+
+  <!-- Data S -->
+  <rect x="700" y="80" width="180" height="110" rx="10" class="box"/>
+  <text x="790" y="112" text-anchor="middle" class="title">Wendougee</text>
+  <text x="790" y="134" text-anchor="middle" class="title">Data S</text>
+  <text x="790" y="158" text-anchor="middle" class="sub">its own firmware, untouched</text>
+  <text x="790" y="176" text-anchor="middle" class="sub">(the espresso machine)</text>
+
+  <!-- Bookoo -->
+  <rect x="700" y="230" width="180" height="100" rx="10" class="box"/>
+  <text x="790" y="264" text-anchor="middle" class="title">Bookoo scale</text>
+  <text x="790" y="288" text-anchor="middle" class="sub">weight and shot timer</text>
+  <text x="790" y="306" text-anchor="middle" class="sub">no app, no account</text>
+
+  <!-- flows -->
+  <path class="flow" d="M243,165 L327,165"/>
+  <text x="285" y="158" text-anchor="middle" class="sub">ssh · http(s)</text>
+  <path class="flow" d="M243,250 L327,250"/>
+  <text x="285" y="243" text-anchor="middle" class="sub">install</text>
+
+  <path class="ble" d="M697,125 L633,125"/>
+  <path class="ble" d="M633,145 L697,145"/>
+  <text x="665" y="118" text-anchor="middle" class="sub" fill="#9333ea">BLE</text>
+  <text x="665" y="166" text-anchor="middle" class="sub" fill="#9333ea">"ARES"</text>
+  <path class="ble" d="M697,280 L633,280"/>
+  <text x="665" y="273" text-anchor="middle" class="sub" fill="#9333ea">BLE</text>
+  <text x="450" y="400" text-anchor="middle" class="sub">Nothing on this page talks to a cloud.</text>
+</svg>

@@ -1,0 +1,10 @@
+# The users our programs run as, in Buildroot's makeusers format (BR2_ROOTFS_USERS_TABLES): each program that reads the
+# network or Bluetooth runs as its own user, never as root [my decision, 2026-12-06]. The group
+# coffee may connect to the control program's socket, /run/coffee-control.sock, root:coffee 0660. None may log in.
+# rcS starts each with util-linux's setpriv, keeping only the capabilities it needs.
+#
+# user         uid   group          gid   password  home  shell       groups  comment
+-              -1    coffee         1000  -         -     -           -       -
+coffee-app     1001  coffee-app     1001  *         -     /bin/false  coffee  web app
+coffee-ares    1002  coffee-ares    1002  *         -     /bin/false  coffee  Wendougee Data S link
+coffee-bookoo  1003  coffee-bookoo  1003  *         -     /bin/false  coffee  Bookoo scale link

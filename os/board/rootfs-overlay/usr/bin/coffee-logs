@@ -1,0 +1,65 @@
+#!/bin/sh
+# What the programs and the kernel said, copied from memory onto our data partition when something happens, so that it
+# outlasts a reset or a power cut. The programs write to /run, in memory, as they always have; nothing is written to the
+# eMMC as they go, so that a grinder left on for years does not wear it for nothing [my decision, 2026-12-07]. A copy is
+# made: when the network is found gone (the control program, network.cpp), when a program ends that should not have
+# (rcS), before every reboot (inittab), and once an hour if anything has changed since the last (rcS). What a power cut
+# takes is what was said since the last copy.
+#
+#   coffee-logs show            what is kept, and why and when each copy was made. Writes nothing
+#   coffee-logs boot            at a boot: the last boot's copy kept as previous/, the one before it let go
+#   coffee-logs save REASON     a copy now, REASON written beside it
+#   coffee-logs hourly          a copy, only if a log has changed since the last
+#
+# The copies are in /data/log/system: current/ for this boot, previous/ for the one before. Each holds coffee-*.log, the
+# programs' logs (each cut back to its last 256 KB once past 1 MB, by rcS), kernel.log, dmesg's, and saved.txt, the
+# copies' reasons. Without our data partition (ours tried beside the stock system) it does nothing.
+#
+# For the bench: COFFEE_LOGS_RUN is where the programs' logs are (/run), COFFEE_LOGS_DIR where the copies go.
+run=${COFFEE_LOGS_RUN:-/run}
+dir=${COFFEE_LOGS_DIR:-/data/log/system}
+sum=$run/coffee-logs.sum
+
+# Our data partition is mounted: /data/log is made on it at a boot (rcS), and is on nothing else.
+[ -d "$(dirname "$dir")" ] || { [ "${1:-}" = show ] && echo "no data partition of ours: no copies kept"; exit 0; }
+
+# The size of every log, and of the kernel's: a change in any of them is something said.
+sizes() { { wc -c "$run"/coffee-*.log 2> /dev/null; dmesg 2> /dev/null | wc -c; } | tr -s ' \n' ' '; }
+
+save() {
+	mkdir -p "$dir/current" || return 1
+	for f in "$run"/coffee-*.log; do
+		[ -f "$f" ] && cp "$f" "$dir/current/"
+	done
+	dmesg > "$dir/current/kernel.log" 2>&1
+	printf '%s, %s s after the kernel started: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$(cut -d ' ' -f 1 /proc/uptime)" "$1" >> "$dir/current/saved.txt"
+	sizes > "$sum"
+	sync
+}
+
+case "${1:-}" in
+show)
+	for d in current previous; do
+		[ -d "$dir/$d" ] || continue
+		echo "== $dir/$d"
+		ls -l "$dir/$d"
+		tail -n 5 "$dir/$d/saved.txt" 2> /dev/null
+	done
+	;;
+boot)
+	rm -rf "$dir/previous"
+	[ -d "$dir/current" ] && mv "$dir/current" "$dir/previous"
+	mkdir -p "$dir/current"
+	;;
+save)
+	[ -n "${2:-}" ] || { echo "save REASON: why the copy is made"; exit 2; }
+	save "$2"
+	;;
+hourly)
+	[ "$(sizes)" = "$(cat "$sum" 2> /dev/null)" ] || save "an hour, and something said"
+	;;
+*)
+	echo "coffee-logs show | boot | save REASON | hourly"
+	exit 2
+	;;
+esac

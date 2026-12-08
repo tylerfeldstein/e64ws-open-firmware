@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <style>
+    .title{font-size:18px;font-weight:700;fill:#0f172a}
+    .node{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+    .ok{fill:#dcfce7;stroke:#16a34a;stroke-width:2.5}
+    .bad{fill:#fef2f2;stroke:#dc2626;stroke-width:2.5}
+    .start{fill:#fef3c7;stroke:#d97706;stroke-width:2.5}
+    .h{font-size:13px;font-weight:700;fill:#0f172a}
+    .s{font-size:11px;fill:#475569}
+    .f{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#m)}
+    .fg{stroke:#16a34a;stroke-width:2.5;fill:none;marker-end:url(#g)}
+    .fr{stroke:#dc2626;stroke-width:2.5;fill:none;marker-end:url(#r)}
+    .el{font-size:11px;font-weight:700}
+  </style>
+  <defs>
+    <marker id="m" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#334155"/></marker>
+    <marker id="g" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#16a34a"/></marker>
+    <marker id="r" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#dc2626"/></marker>
+  </defs>
+
+  <text x="440" y="30" text-anchor="middle" class="title">Radio-module trial — a bad flash heals itself, with no network</text>
+
+  <rect x="340" y="56" width="200" height="60" rx="9" class="start"/>
+  <text x="440" y="82" text-anchor="middle" class="h">start FILE MD5</text>
+  <text x="440" y="102" text-anchor="middle" class="s">write app @0x10000 · reboot</text>
+
+  <rect x="320" y="160" width="240" height="64" rx="9" class="node"/>
+  <text x="440" y="186" text-anchor="middle" class="h">boot → "before" (pre-driver)</text>
+  <text x="440" y="206" text-anchor="middle" class="s">count this boot</text>
+
+  <rect x="320" y="270" width="240" height="64" rx="9" class="node"/>
+  <text x="440" y="296" text-anchor="middle" class="h">coffee-wifi → "after"</text>
+  <text x="440" y="316" text-anchor="middle" class="s">Wi-Fi (ethsta0) AND BLE (hci0) up?</text>
+
+  <rect x="620" y="276" width="220" height="80" rx="9" class="ok"/>
+  <text x="730" y="304" text-anchor="middle" class="h">proven</text>
+  <text x="730" y="324" text-anchor="middle" class="s">3 proven boots →</text>
+  <text x="730" y="342" text-anchor="middle" class="s">trial over, keep ours</text>
+
+  <rect x="40" y="200" width="230" height="100" rx="9" class="bad"/>
+  <text x="155" y="228" text-anchor="middle" class="h">restore the backup</text>
+  <text x="155" y="250" text-anchor="middle" class="s">verify MD5 → write whole flash</text>
+  <text x="155" y="268" text-anchor="middle" class="s">→ check chip MD5 → reset</text>
+  <text x="155" y="288" text-anchor="middle" class="s">= stock Wi-Fi back, no harm</text>
+
+  <!-- arrows -->
+  <path class="f" d="M440,116 L440,158"/>
+  <path class="fg" d="M440,224 L440,268"/>
+  <text x="455" y="250" class="s el" fill="#16a34a">boots OK</text>
+
+  <path class="fr" d="M320,192 C210,192 210,198 268,222"/>
+  <text x="250" y="178" class="s el" fill="#dc2626">4th boot still unproven</text>
+
+  <path class="fg" d="M560,302 L618,308"/>
+  <text x="590" y="296" class="s el" fill="#16a34a">yes</text>
+
+  <path class="fr" d="M320,318 C210,330 210,320 268,300"/>
+  <text x="250" y="352" class="s el" fill="#dc2626">no (exit 3 → re-run wifi on restored fw)</text>
+
+  <text x="440" y="420" text-anchor="middle" class="s">The ESP32 boot ROM is in silicon and cannot be overwritten — the module can never be bricked.</text>
+  <text x="440" y="442" text-anchor="middle" class="s">A firmware that hangs the module/driver/kernel never reaches "after"; "before" (pre-driver) still recovers it by the 4th boot.</text>
+  <text x="440" y="464" text-anchor="middle" class="s">"Proven" deliberately ignores whether the network actually joined — a router that is off says nothing about the module.</text>
+</svg>

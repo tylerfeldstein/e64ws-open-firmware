@@ -1,0 +1,41 @@
+From: coffee
+Subject: [PATCH] Flags for the kernel's own build, wherever it runs
+
+EXTRA_CFLAGS is gone from the kernel's build, and $(PWD) is where make was started, not the driver's folder, when
+Buildroot builds it; ccflags-y and $(src) are what the kernel's build reads.
+
+--- a/esp_hosted_fg/host/linux/host_driver/esp32/Makefile
++++ b/esp_hosted_fg/host/linux/host_driver/esp32/Makefile
+@@ -22,26 +22,26 @@
+ endif
+ 
+ ifeq ($(CONFIG_SUPPORT_ESP_SERIAL), y)
+-	EXTRA_CFLAGS += -DCONFIG_SUPPORT_ESP_SERIAL
++	ccflags-y += -DCONFIG_SUPPORT_ESP_SERIAL
+ endif
+ 
+ ifeq ($(CONFIG_TEST_RAW_TP), y)
+-	EXTRA_CFLAGS += -DCONFIG_TEST_RAW_TP
++	ccflags-y += -DCONFIG_TEST_RAW_TP
+ endif
+ 
+ ifeq ($(CONFIG_ENABLE_MONITOR_PROCESS), y)
+-	EXTRA_CFLAGS += -DCONFIG_ENABLE_MONITOR_PROCESS
++	ccflags-y += -DCONFIG_ENABLE_MONITOR_PROCESS
+ endif
+ 
+-EXTRA_CFLAGS += -I$(PWD)/../../../../common/include -I$(PWD)
++ccflags-y += -I$(src)/../../../../common/include -I$(src)
+ 
+ ifeq ($(MODULE_NAME), esp32_sdio)
+-	EXTRA_CFLAGS += -I$(PWD)/sdio
++	ccflags-y += -I$(src)/sdio
+ 	module_objects += sdio/esp_sdio.o sdio/esp_sdio_api.o
+ endif
+ 
+ ifeq ($(MODULE_NAME), esp32_spi)
+-	EXTRA_CFLAGS += -I$(PWD)/spi
++	ccflags-y += -I$(src)/spi
+ 	module_objects += spi/esp_spi.o
+ endif
+ 

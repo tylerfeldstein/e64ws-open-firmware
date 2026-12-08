@@ -1,0 +1,30 @@
+#!/bin/sh
+# Before a reboot, and before the stock system comes back: the web and screen programs stopped, then the control program,
+# which brings the discs back to 0 itself, or alone keeps their distance; then, tried, coffee-adjust to 0 all the same,
+# for a control program that could not. Used by rcS's back_to_stock and by
+# inittab at a reboot from a shell. /run/coffee-returning tells rcS's watch over the control program that this is
+# meant, so that it starts nothing in its place.
+: > /run/coffee-returning
+# The ARES link, the Bookoo scale's, the web app and the screen first, so that they ask nothing of a control program that is stopping. Bounded:
+# 5 s each, then killed.
+for program in coffee-ares coffee-bookoo coffee-app coffee-screen; do
+	pid=$(pidof $program)
+	[ -n "$pid" ] || continue
+	echo "=== stopping $program ($pid)"
+	kill -TERM $pid
+	i=0
+	while [ $i -lt 10 ] && kill -0 $pid 2> /dev/null; do usleep 500000; i=$((i + 1)); done
+	kill -0 $pid 2> /dev/null && { echo "$program did not stop within 5 s: killed"; kill -9 $pid; }
+done
+pid=$(pidof coffee-control)
+if [ -n "$pid" ]; then
+	echo "=== stopping coffee-control ($pid)"
+	kill -TERM $pid
+	# Bounded: the discs back to 0 takes seconds; past 20 s the program is killed, and its watcher stops the motor.
+	i=0
+	while [ $i -lt 40 ] && kill -0 $pid 2> /dev/null; do usleep 500000; i=$((i + 1)); done
+	kill -0 $pid 2> /dev/null && { echo "coffee-control did not stop within 20 s: killed"; kill -9 $pid; }
+fi
+# Alone, once ours has replaced the stock system (our data partition mounted), the control program keeps the discs'
+# distance itself and leaves them where they are; tried beside the stock, they go back to where it left them.
+grep -q ' /data ' /proc/mounts || /usr/bin/coffee-adjust to 0

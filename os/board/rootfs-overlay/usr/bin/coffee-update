@@ -1,0 +1,308 @@
+#!/bin/sh
+# Our firmware's update, as the stock's is made (the decompiled stock's notes/machines-network-cloud-update.md
+# 6, [firmware]), less its cloud: a package signed with my key, SWUpdate's, installed into the other slot, the
+# running one never written; then one boot of the new slot, which our system confirms once it has started well, or
+# which U-Boot rolls back (../../../../../boot/rollback.cmd). The web interface and the panel call this.
+#
+#   coffee-update status             the slots, U-Boot's update state, our version and the other slot's ("stock" when it
+#                                    holds the stock system), the update's state, a staged package
+#   coffee-update check FILE         FILE verified as the install would verify it: signature, hardware, not a
+#                                    downgrade. Touches nothing
+#   coffee-update prepare            a new upload: an update under way stopped, the staging emptied
+#   coffee-update chunk POS TOTAL    stdin appended to the upload at byte POS of TOTAL, as the stock's upload_swu.php
+#                                    takes its chunks: a chunk already there is skipped, one past the end refused
+#   coffee-update failed MESSAGE     the upload failed in the web interface: said in the state
+#   coffee-update install [FILE]     FILE, else the upload, verified, then installed into the other slot by a process
+#                                    of its own; this returns at once. The state says how it goes; at its end the
+#                                    grinder reboots into the new slot
+#   coffee-update stage [FILE]       FILE, else the upload, verified and kept as the update the panel offers
+#                                    (NewFirmwareUpdateAvailable, "Manual Firmware Update to ..."); install-staged
+#                                    installs it
+#   coffee-update install-staged     the staged package installed, as install
+#   coffee-update confirm            at a boot, once the control program answers: an update being tried is confirmed,
+#                                    or found rolled back (the stock's S30verifyupdate)
+#
+# Every answer is one JSON object on standard output; the exit status is 0 when it went as asked. The update's state
+# is /run/coffee-update/state.json, in the stock's FirmwareUpdateState.json form: "state" one of the stock's names
+# (UPLOAD_STARTED, UPLOAD_IN_PROGRESS, UPLOAD_FAILED, EVALUATE_PACKAGE, PACKAGE_FAILED, PACKAGE_NO_UPGRADE,
+# UNPACK_ROOTFS, UNPACK_ROOTFS_FAILED, UPDATE_COMPLETED, UPDATE_FAILED, REBOOT) or ours (STAGED, UPDATE_CONFIRMED,
+# ROLLED_BACK), "progress" 0 to 100, "errorReason" the stock's words where it has them, "timeout" in seconds.
+#
+# An update never writes a slot that holds the stock system: while our system is tried in slot B beside the stock
+# system in A, every install is refused; the replacement puts ours in both first (../../../../../guide/00-from-stock.md, "Phase 2: the replacement").
+#
+# For the bench, every path can be moved: COFFEE_UPDATE_CMDLINE, _KEY, _VERSION, _RUN, _STAGE, _DATA, _BOOT, and
+# COFFEE_UPDATE_REBOOT, the command that reboots.
+
+cmdline=${COFFEE_UPDATE_CMDLINE:-/proc/cmdline}
+key=${COFFEE_UPDATE_KEY:-/etc/swupdate/public.pem}
+version_file=${COFFEE_UPDATE_VERSION:-/usr/share/coffee/version}
+run=${COFFEE_UPDATE_RUN:-/run/coffee-update}
+data=${COFFEE_UPDATE_DATA:-/data}
+boot=${COFFEE_UPDATE_BOOT:-/boot/firmware}
+reboot_command=${COFFEE_UPDATE_REBOOT:-reboot}
+state=$run/state.json
+log=$run/swupdate.log
+
+# Where an upload is kept: our data partition when it is mounted, so that a package outlives a reset; else memory.
+if [ -n "${COFFEE_UPDATE_STAGE:-}" ]; then
+	stage=$COFFEE_UPDATE_STAGE
+elif grep -q " $data " /proc/mounts 2> /dev/null; then
+	stage=$data/update
+else
+	stage=/tmp/coffee-update
+fi
+upload=$stage/update.swu
+staged=$stage/available.swu
+mkdir -p "$run" "$stage"
+
+json_string() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n\t' '  ')"; }
+
+# write_state STATE PROGRESS REASON [TIMEOUT]
+write_state() {
+	printf '{"state":"%s","progress":%s,"errorReason":%s,"timeout":%s}\n' "$1" "$2" "$(json_string "$3")" "${4:-0}" > "$state.part"
+	mv "$state.part" "$state"
+}
+
+answer() {  # answer OK MESSAGE [more JSON members]
+	printf '{"ok":%s,"message":%s%s}\n' "$1" "$(json_string "$2")" "${3:+,$3}"
+}
+
+# Our version, V00.01-20261203 (programs/CMakeLists.txt), and as SWUpdate compares it, 0.1.20261203.
+running_version() { tr -d ' \n' < "$version_file" 2> /dev/null; }
+semver() {
+	printf '%s\n' "$1" | sed -n 's/^V0*\([0-9]\{1,2\}\)\.0*\([0-9]\{1,2\}\)-0*\([0-9]\{1,8\}\)$/\1.\2.\3/p' | sed 's/^\./0./; s/\.\./.0./g; s/\.$/.0/'
+}
+
+# The slot running: the kernel's root= (the stock's script asks rdev, [firmware]).
+root_device() { tr ' ' '\n' < "$cmdline" | sed -n 's/^root=//p' | head -n 1; }
+other_slot() {
+	case "$(root_device)" in
+		/dev/mmcblk1p4) echo slot-b /dev/mmcblk1p5 B ;;
+		/dev/mmcblk1p5) echo slot-a /dev/mmcblk1p4 A ;;
+	esac
+}
+# Whether a slot holds the stock system: its start-up runs the stock application, /etc/init.d/S90app [firmware].
+# Read without mounting, by debugfs, which opens it read-only.
+holds_stock() { debugfs -R "ls /etc/init.d" "$1" 2> /dev/null | grep -qw S90app; }
+# The version of ours a slot holds, read the same way; empty when it holds none.
+slot_version() { debugfs -R "cat /usr/share/coffee/version" "$1" 2> /dev/null | tr -d ' \n' | sed -n '/^V[0-9]*\.[0-9]*-[0-9]*$/p'; }
+
+# verify FILE SELECTION: SWUpdate's check of the package, as the install will run it, writing nothing: the
+# signature with the image's key, the hardware, every file's SHA-256, and no version below ours. Its words go to the log.
+verify() {
+	current=$(semver "$(running_version)")
+	[ -n "$current" ] || current=0.0.0
+	timeout 120 swupdate -c -l 3 -i "$1" -e "coffee,$2" -k "$key" -N "$current" -M > "$log" 2>&1
+}
+# Why a check failed, from what SWUpdate said: the stock's own reasons (FirmwareUpdateManager [firmware]).
+refusal() {
+	if grep -qi "downgrad\|is older\|lower than" "$log"; then echo "Package is no upgrade!"
+	elif grep -qi "hardware\|hwrevision\|not compatible" "$log"; then echo "Package is not for this grinder!"
+	else echo "Package corrupt!"
+	fi
+}
+
+# The checks every install makes before SWUpdate writes anything. Prints the selection, the target and its system.
+target() {
+	set -- $(other_slot)
+	if [ -z "${1:-}" ]; then
+		echo "No valid rootfs system A or B found" >&2
+		return 1
+	fi
+	if holds_stock "$2"; then
+		echo "The other slot holds the stock system: it is never written by an update" >&2
+		return 1
+	fi
+	echo "$1 $2 $3"
+}
+
+# A package's version, from its sw-description, the archive's first member: a cpio "newc" header of 110 bytes, whose
+# size field is its characters 55 to 62, then the name "sw-description" and its padding, 128 bytes in all.
+package_version() {
+	size=$(head -c 110 "$1" | cut -c 55-62)
+	case "$size" in *[!0-9A-Fa-f]*|"") return 1 ;; esac
+	tail -c +129 "$1" | head -c $((0x$size)) | sed -n 's/.*description = "coffee \(V[0-9]*\.[0-9]*-[0-9]*\)".*/\1/p' | head -n 1
+}
+
+# A file's size from its directory entry: BusyBox's wc -c reads the whole file, 3 s for 32 MB on the grinder [live],
+# which made each chunk slower than the last. 0 when there is none.
+size_of() { set -- $(ls -ln "$1" 2> /dev/null); echo "${5:-0}"; }
+
+lock() { mkdir "$run/lock" 2> /dev/null; }
+unlock() { rmdir "$run/lock" 2> /dev/null; }
+
+# The install itself, in a process of its own: the stock's start_update.sh, its order and its states [firmware].
+install_now() {
+	file=$1
+	trap 'unlock' EXIT
+	slot=$(target 2> "$run/target.err") || {
+		write_state UPDATE_FAILED 0 "$(cat "$run/target.err")" 5
+		return 1
+	}
+	set -- $slot
+	selection=$1 device=$2 system=$3
+	write_state EVALUATE_PACKAGE 0 "" 30
+	if ! verify "$file" "$selection"; then
+		reason=$(refusal)
+		[ "$reason" = "Package is no upgrade!" ] && write_state PACKAGE_NO_UPGRADE 0 "Downgrading is prohibited" 5 || write_state PACKAGE_FAILED 0 "$reason" 5
+		rm -f "$file"
+		return 1
+	fi
+	write_state UNPACK_ROOTFS 0 "" 300
+	current=$(semver "$(running_version)")
+	if ! timeout 600 swupdate -l 3 -i "$file" -e "coffee,$selection" -k "$key" -N "${current:-0.0.0}" -M >> "$log" 2>&1; then
+		# As the stock's: nothing to try at the next boot. SWUpdate sets the slot only at its end, so the slot that runs
+		# boots again.
+		fw_setenv ustate 0
+		write_state UNPACK_ROOTFS_FAILED 0 "Update of image#1 failed" 5
+		rm -f "$file"
+		return 1
+	fi
+	rm -f "$file"
+	sync
+	write_state UPDATE_COMPLETED 100 "" 5
+	echo "installed into slot $system ($device): bootsystem $(fw_printenv -n bootsystem 2> /dev/null), ustate $(fw_printenv -n ustate 2> /dev/null)" >> "$log"
+	# The stock waits 4 s for its web page to show the last state, then reboots.
+	sleep 4
+	write_state REBOOT 100 "" 60
+	sync
+	$reboot_command
+}
+
+case "${1:-}" in
+status)
+	set -- $(other_slot)
+	staged_version=
+	[ -s "$stage/available.version" ] && staged_version=$(cat "$stage/available.version")
+	other_version=
+	if [ -n "${2:-}" ]; then
+		if holds_stock "$2"; then other_version=stock; else other_version=$(slot_version "$2"); fi
+	fi
+	printf '{"ok":true,"root":%s,"other":%s,"other_version":%s,"bootsystem":%s,"ustate":%s,"version":%s,"staged":%s,"state":%s}\n' \
+		"$(json_string "$(root_device)")" "$(json_string "${2:-}")" "$(json_string "$other_version")" "$(json_string "$(fw_printenv -n bootsystem 2> /dev/null)")" \
+		"$(json_string "$(fw_printenv -n ustate 2> /dev/null)")" "$(json_string "$(running_version)")" \
+		"$(json_string "$staged_version")" "$(cat "$state" 2> /dev/null || echo null)"
+	;;
+check)
+	[ -f "${2:-}" ] || { answer false "no such package: ${2:-}"; exit 2; }
+	set -- "$2" $(other_slot)
+	selection=${2:-slot-a}
+	if verify "$1" "$selection"; then
+		answer true "the package is good: signed with the key this system trusts, for this grinder, not a downgrade"
+	else
+		answer false "$(refusal)" "\"log\":$(json_string "$(tail -n 5 "$log")")"
+		exit 1
+	fi
+	;;
+prepare)
+	# The stock's: the updater stopped, the staging emptied (upload_swu.php, "prepare").
+	killall -q swupdate 2> /dev/null
+	rm -f "$upload" "$upload.part"
+	unlock
+	write_state UPLOAD_STARTED 0 ""
+	answer true "Done"
+	;;
+chunk)
+	pos=${2:-} total=${3:-0}
+	case "$pos$total" in *[!0-9]*|"") answer false "chunk POS TOTAL: two numbers"; exit 2 ;; esac
+	size=$(size_of "$upload")
+	if [ "$size" -eq "$pos" ]; then
+		cat >> "$upload" || { write_state UPLOAD_FAILED 0 "Cannot concat binaray data!"; answer false "Cannot concat binaray data!"; exit 1; }
+		size=$(size_of "$upload")
+		percent=0
+		[ "$total" -gt 0 ] && percent=$((size * 100 / total))
+		write_state UPLOAD_IN_PROGRESS "$percent" ""
+		answer true "" "\"requestPos\":$((size + 0))"
+	elif [ "$size" -gt "$pos" ]; then
+		cat > /dev/null
+		answer true "Detect repeated chunk! $size $pos $total" "\"requestPos\":$size"
+	else
+		cat > /dev/null
+		write_state UPLOAD_FAILED 0 "Expected chunk posistion mismatch!"
+		answer false "Expected chunk position mismatch! $size $pos $total" "\"requestPos\":$size"
+		exit 1
+	fi
+	;;
+failed)
+	write_state UPDATE_FAILED 0 "${2:-}"
+	answer true "Done"
+	;;
+install|install-staged)
+	if [ "$1" = install-staged ]; then file=$staged; else file=${2:-$upload}; fi
+	[ -s "$file" ] || { answer false "no package to install"; exit 2; }
+	lock || { answer false "an update is already under way"; exit 1; }
+	if ! reason=$(target 2>&1 > /dev/null); then
+		unlock
+		write_state UPDATE_FAILED 0 "$reason" 5
+		answer false "$reason"
+		exit 1
+	fi
+	# The package moves to where the install reads it; the staged one goes, as the stock's cleanStorage does.
+	[ "$file" = "$stage/installing.swu" ] || mv "$file" "$stage/installing.swu"
+	[ "$1" = install-staged ] && rm -f "$stage/available.version" "$run/available.version"
+	write_state UPLOAD_COMPLETED 0 ""
+	( install_now "$stage/installing.swu" ) < /dev/null > /dev/null 2>&1 &
+	answer true "Upload successful!"
+	;;
+stage)
+	file=${2:-$upload}
+	[ -s "$file" ] || { answer false "no package to stage"; exit 2; }
+	set -- "$file" $(other_slot)
+	if ! verify "$1" "${2:-slot-a}"; then
+		reason=$(refusal)
+		rm -f "$1"
+		write_state PACKAGE_FAILED 0 "$reason" 5
+		answer false "$reason"
+		exit 1
+	fi
+	version=$(package_version "$1")
+	[ "$1" = "$staged" ] || mv "$1" "$staged"
+	printf '%s\n' "$version" > "$stage/available.version"
+	# And in /run, where the control program reads it to offer it (NewFirmwareUpdateAvailable).
+	cp "$stage/available.version" "$run/available.version"
+	write_state STAGED 0 ""
+	answer true "staged" "\"version\":$(json_string "$version")"
+	;;
+confirm)
+	# The stock's S30verifyupdate [firmware], with our system's rollback: ustate 1, an update being tried, is
+	# confirmed when the slot running is the one it was written into, and our system got this far; ustate 3 is an
+	# update U-Boot rolled back. Either is said in the state, and the next boot has nothing to try. A package staged
+	# on the data partition before the boot is offered again, its version put back in /run.
+	[ -s "$stage/available.version" ] && [ -s "$staged" ] && cp "$stage/available.version" "$run/available.version"
+	ustate=$(fw_printenv -n ustate 2> /dev/null)
+	case "$ustate" in
+	1)
+		dest=$(fw_printenv -n dest_dev 2> /dev/null)
+		if [ -n "$dest" ] && [ "$dest" = "$(root_device)" ]; then
+			fw_setenv ustate 2
+			fw_setenv coffee_tries 0
+			write_state UPDATE_CONFIRMED 100 ""
+			answer true "Update Successfull!" "\"version\":$(json_string "$(running_version)")"
+		else
+			fw_setenv ustate 3
+			write_state ROLLED_BACK 0 "The update did not start: the grinder went back to the system it had"
+			answer true "Warning: Rollback detected!"
+		fi
+		fw_setenv dest_dev
+		;;
+	3)
+		fw_setenv ustate 0
+		fw_setenv dest_dev
+		write_state ROLLED_BACK 0 "The update did not start: the grinder went back to the system it had"
+		answer true "Warning: Rollback detected!"
+		;;
+	2)
+		fw_setenv ustate 0
+		answer true "Nothing to test"
+		;;
+	*)
+		answer true "Nothing to test"
+		;;
+	esac
+	;;
+*)
+	awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"
+	exit 2
+	;;
+esac

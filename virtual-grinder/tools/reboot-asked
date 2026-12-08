@@ -1,0 +1,3 @@
+#!/bin/sh
+# The virtual grinder's reboot asked for on the web app's System page: it cannot reboot, so it says so in the log.
+echo "== a reboot was asked for"

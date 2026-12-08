@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <style>
+    .title{font-size:18px;font-weight:700;fill:#0f172a}
+    .ph{font-size:14px;font-weight:700;fill:#0f172a}
+    .step{fill:#eff6ff;stroke:#2563eb;stroke-width:1.8}
+    .write{fill:#fef3c7;stroke:#d97706;stroke-width:2}
+    .read{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.5}
+    .lbl{font-size:12px;fill:#0f172a;font-weight:600}
+    .s{font-size:10.5px;fill:#475569}
+    .f{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#m)}
+  </style>
+  <defs><marker id="m" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#334155"/></marker></defs>
+
+  <text x="450" y="28" text-anchor="middle" class="title">Install flow — two phases, each step reversible</text>
+
+  <!-- phase 1 -->
+  <rect x="20" y="50" width="860" height="210" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="40" y="76" class="ph">Phase 1 · bring-up into slot B (via remote.py / coffee-5) — stock A never touched</text>
+
+  <g transform="translate(40,92)">
+    <rect x="0"   y="0" width="110" height="52" rx="7" class="read"/><text x="55" y="22" text-anchor="middle" class="lbl">check</text><text x="55" y="40" text-anchor="middle" class="s">read state+discs</text>
+    <rect x="135" y="0" width="110" height="52" rx="7" class="write"/><text x="190" y="22" text-anchor="middle" class="lbl">system</text><text x="190" y="40" text-anchor="middle" class="s">write p5, verify</text>
+    <rect x="270" y="0" width="110" height="52" rx="7" class="write"/><text x="325" y="22" text-anchor="middle" class="lbl">failsafe</text><text x="325" y="40" text-anchor="middle" class="s">rollback.scr→p1</text>
+    <rect x="405" y="0" width="110" height="52" rx="7" class="write"/><text x="460" y="22" text-anchor="middle" class="lbl">choose-b</text><text x="460" y="40" text-anchor="middle" class="s">bootsystem B</text>
+    <rect x="540" y="0" width="110" height="52" rx="7" class="write"/><text x="595" y="22" text-anchor="middle" class="lbl">reboot</text><text x="595" y="40" text-anchor="middle" class="s">into B</text>
+    <rect x="675" y="0" width="110" height="52" rx="7" class="read"/><text x="730" y="22" text-anchor="middle" class="lbl">report</text><text x="730" y="40" text-anchor="middle" class="s">verify, discs same</text>
+    <path class="f" d="M110,26 L133,26"/><path class="f" d="M245,26 L268,26"/><path class="f" d="M380,26 L403,26"/><path class="f" d="M515,26 L538,26"/><path class="f" d="M650,26 L673,26"/>
+  </g>
+  <text x="40" y="188" class="s">Runs for ~30 min then hands back to stock on its own. Not happy? →</text>
+  <rect x="470" y="172" width="120" height="30" rx="7" class="step"/><text x="530" y="192" text-anchor="middle" class="lbl">undo → stock</text>
+  <text x="40" y="226" class="s">Live with it: use the panel, SSH in, check Wi-Fi and the API. Only continue when you trust it.</text>
+
+  <!-- arrow down -->
+  <path class="f" d="M450,260 L450,290"/>
+
+  <!-- phase 2 -->
+  <rect x="20" y="300" width="860" height="200" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="40" y="326" class="ph">Phase 2 · replacement (via ours.sh over SSH, booted in B)</text>
+
+  <g transform="translate(60,344)">
+    <rect x="0"   y="0" width="140" height="56" rx="7" class="read"/><text x="70" y="24" text-anchor="middle" class="lbl">keep</text><text x="70" y="42" text-anchor="middle" class="s">back up stock data</text>
+    <rect x="180" y="0" width="140" height="56" rx="7" class="write"/><text x="250" y="24" text-anchor="middle" class="lbl">system-a</text><text x="250" y="42" text-anchor="middle" class="s">write p4 (stock A)</text>
+    <rect x="360" y="0" width="140" height="56" rx="7" class="write"/><text x="430" y="24" text-anchor="middle" class="lbl">data</text><text x="430" y="42" text-anchor="middle" class="s">p10→coffee-data, import</text>
+    <rect x="540" y="0" width="140" height="56" rx="7" class="write"/><text x="610" y="24" text-anchor="middle" class="lbl">alone</text><text x="610" y="42" text-anchor="middle" class="s">reboot into ours alone</text>
+    <rect x="720" y="0" width="120" height="56" rx="7" class="read"/><text x="780" y="24" text-anchor="middle" class="lbl">replaced</text><text x="780" y="42" text-anchor="middle" class="s">verify</text>
+    <path class="f" d="M140,28 L178,28"/><path class="f" d="M320,28 L358,28"/><path class="f" d="M500,28 L538,28"/><path class="f" d="M680,28 L718,28"/>
+  </g>
+  <text x="40" y="430" class="s" transform="translate(0,34)">Yellow = a write (needs your go-ahead, reads back what it wrote).  Grey = read-only.</text>
+  <text x="40" y="452" class="s" transform="translate(0,34)">The disc distance is read before and after every step; a change aborts.</text>
+</svg>

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <style>
+    .title{font-size:18px;font-weight:700;fill:#0f172a}
+    .h{font-size:14px;font-weight:700;fill:#0f172a}
+    .c{font-size:12px;fill:#334155}
+    .s{font-size:11px;fill:#64748b}
+    .prog{fill:#eff6ff;stroke:#2563eb;stroke-width:2}
+    .ctrl{fill:#dcfce7;stroke:#16a34a;stroke-width:2.5}
+    .hw{fill:#fef2f2;stroke:#dc2626;stroke-width:2}
+    .sock{stroke:#64748b;stroke-width:2;fill:none;marker-end:url(#m);stroke-dasharray:5 4}
+    .own{stroke:#dc2626;stroke-width:2.5;fill:none;marker-end:url(#r)}
+  </style>
+  <defs>
+    <marker id="m" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#64748b"/></marker>
+    <marker id="r" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#dc2626"/></marker>
+  </defs>
+
+  <text x="430" y="30" text-anchor="middle" class="title">Software architecture — one owner of the hardware</text>
+
+  <!-- the programs that ask -->
+  <rect x="40" y="56" width="180" height="62" rx="8" class="prog"/>
+  <text x="130" y="82" text-anchor="middle" class="h">coffee-screen</text>
+  <text x="130" y="102" text-anchor="middle" class="s">LVGL panel · owns no hardware</text>
+
+  <rect x="40" y="134" width="180" height="62" rx="8" class="prog"/>
+  <text x="130" y="160" text-anchor="middle" class="h">coffee-app</text>
+  <text x="130" y="180" text-anchor="middle" class="s">web app · HTTP(S) / WS API</text>
+
+  <rect x="40" y="212" width="180" height="62" rx="8" class="prog"/>
+  <text x="130" y="238" text-anchor="middle" class="h">coffee-ares</text>
+  <text x="130" y="258" text-anchor="middle" class="s">Bluetooth · the Data S</text>
+
+  <rect x="40" y="290" width="180" height="62" rx="8" class="prog"/>
+  <text x="130" y="316" text-anchor="middle" class="h">coffee-bookoo</text>
+  <text x="130" y="336" text-anchor="middle" class="s">Bluetooth · the Bookoo scale</text>
+
+  <!-- control -->
+  <rect x="330" y="150" width="200" height="150" rx="10" class="ctrl"/>
+  <text x="430" y="182" text-anchor="middle" class="h">coffee-control</text>
+  <text x="430" y="204" text-anchor="middle" class="s">the ONE owner of:</text>
+  <text x="430" y="224" text-anchor="middle" class="c">watchdog · scale</text>
+  <text x="430" y="242" text-anchor="middle" class="c">grind + disc motors</text>
+  <text x="430" y="260" text-anchor="middle" class="c">SQLite database</text>
+  <text x="430" y="286" text-anchor="middle" class="s">disc distance store</text>
+
+  <!-- socket label -->
+  <rect x="250" y="208" width="70" height="34" rx="6" fill="#fff" stroke="#64748b"/>
+  <text x="285" y="225" text-anchor="middle" class="s">/run/</text>
+  <text x="285" y="238" text-anchor="middle" class="s">control.sock</text>
+
+  <!-- hardware -->
+  <rect x="640" y="70" width="180" height="60" rx="8" class="hw"/>
+  <text x="730" y="98" text-anchor="middle" class="h">watchdog 32 s</text>
+  <text x="730" y="118" text-anchor="middle" class="s">fed every second</text>
+
+  <rect x="640" y="145" width="180" height="60" rx="8" class="hw"/>
+  <text x="730" y="173" text-anchor="middle" class="h">scale (ADC)</text>
+  <text x="730" y="193" text-anchor="middle" class="s">20 kHz, ~14% CPU</text>
+
+  <rect x="640" y="220" width="180" height="60" rx="8" class="hw"/>
+  <text x="730" y="248" text-anchor="middle" class="h">grind motor</text>
+  <text x="730" y="268" text-anchor="middle" class="s">re-armed every 20 ms</text>
+
+  <rect x="640" y="295" width="180" height="60" rx="8" class="hw"/>
+  <text x="730" y="323" text-anchor="middle" class="h">disc distance motor</text>
+  <text x="730" y="343" text-anchor="middle" class="s">45 counts / µm</text>
+
+  <!-- socket arrows -->
+  <path class="sock" d="M222,87 C270,120 280,170 327,190"/>
+  <path class="sock" d="M222,165 L327,205"/>
+  <path class="sock" d="M222,243 L327,245"/>
+  <path class="sock" d="M222,321 C270,300 290,275 327,265"/>
+
+  <!-- ownership arrows -->
+  <path class="own" d="M532,180 L636,100"/>
+  <path class="own" d="M532,200 L636,175"/>
+  <path class="own" d="M532,250 L636,250"/>
+  <path class="own" d="M532,275 L636,325"/>
+
+  <text x="430" y="400" text-anchor="middle" class="c">A program that crashes cannot leave a motor running: only coffee-control touches the hardware,</text>
+  <text x="430" y="420" text-anchor="middle" class="c">and the board's 32 s watchdog is the backstop under it.</text>
+</svg>

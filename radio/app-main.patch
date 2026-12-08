@@ -1,0 +1,44 @@
+--- a/esp/esp_driver/network_adapter/main/app_main.c
++++ b/esp/esp_driver/network_adapter/main/app_main.c
+@@ -45,6 +45,7 @@
+ #include "slave_control.h"
+ #include "slave_bt.c"
+ #include "stats.h"
++#include "line.h"
+ 
+ static const char TAG[] = "NETWORK_ADAPTER";
+ 
+@@ -702,6 +703,9 @@
+ 		ret = nvs_flash_init();
+ 	}
+ 	ESP_ERROR_CHECK( ret );
++
++	/* coffee: the light and the JSON line to the grinder's Linux, first, as the stock module has them */
++	coffee_line_start();
+ 
+ #ifdef CONFIG_BT_ENABLED
+ 	initialise_bluetooth();
+@@ -742,6 +746,7 @@
+ 
+ 	if (!if_context || !if_context->if_ops) {
+ 		ESP_LOGE(TAG, "Failed to insert driver\n");
++		coffee_line_sdio(COFFEE_SDIO_FAILED, 1);
+ 		return;
+ 	}
+ 
+@@ -749,6 +754,7 @@
+ 
+ 	if (!if_handle) {
+ 		ESP_LOGE(TAG, "Failed to initialize driver\n");
++		coffee_line_sdio(COFFEE_SDIO_FAILED, 2);
+ 		return;
+ 	}
+ 
+@@ -756,6 +762,7 @@
+ 
+ 	/* send capabilities to host */
+ 	generate_startup_event(capa);
++	coffee_line_sdio(COFFEE_SDIO_RUNNING, 0);
+ 
+ 	meta_to_host_queue = xQueueCreate(TO_HOST_QUEUE_SIZE*3, sizeof(uint8_t));
+ 	assert(meta_to_host_queue);

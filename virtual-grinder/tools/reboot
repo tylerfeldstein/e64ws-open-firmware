@@ -1,0 +1,4 @@
+#!/bin/sh
+# The virtual grinder's reboot after an update: it cannot reboot, so in 5 seconds it says what our system says once the
+# new slot has started well (coffee-update confirm): the update confirmed.
+( sleep 5; printf '{"state":"UPDATE_CONFIRMED","progress":100,"errorReason":"","timeout":0}\n' > /virtual/run/coffee-update/state.json ) &

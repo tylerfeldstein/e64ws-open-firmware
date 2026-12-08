@@ -1,0 +1,6 @@
+config BR2_PACKAGE_COFFEE_MONGOOSE
+	bool "coffee-mongoose"
+	help
+	  Mongoose 7.24, the HTTP, WebSocket and MQTT library of
+	  coffee-app, as its source: coffee-programs builds it with
+	  OpenSSL 3 for TLS.

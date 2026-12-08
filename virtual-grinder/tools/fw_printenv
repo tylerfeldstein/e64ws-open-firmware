@@ -1,0 +1,4 @@
+#!/bin/sh
+# The virtual grinder's U-Boot environment, a file a variable under /virtual/uboot: fw_printenv -n NAME.
+[ "$1" = -n ] && shift
+cat "/virtual/uboot/$1" 2> /dev/null

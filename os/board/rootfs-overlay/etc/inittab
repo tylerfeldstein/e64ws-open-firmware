@@ -1,0 +1,9 @@
+# One script, rcS: tried beside the stock system, it sets that for the next reset first, then stays up for a set time and
+# returns to it; alone, once ours has replaced it, it runs ours for as long as the grinder is on.
+::sysinit:/etc/init.d/rcS
+ttySTM0::respawn:/sbin/getty -L ttySTM0 115200 vt100
+# A reboot from a shell: the control program stopped and, tried, the discs where the stock system left them (rcS's
+# back_to_stock does the same); alone, the logs copied onto our data partition (coffee-logs); then sync.
+::shutdown:/bin/sh -c '/usr/bin/coffee-return >> /boot/firmware/coffee-boot.log 2>&1'
+::shutdown:/usr/bin/coffee-logs save "a reboot"
+::shutdown:/bin/sync

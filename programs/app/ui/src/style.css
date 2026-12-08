@@ -1,0 +1,75 @@
+/* The app's one style sheet: the grinder's own panel, its tokens and nothing else (../../design.md). Tailwind's own
+   palette, sizes, radii and shadows are emptied, so a class can name only a token defined here. */
+@import "tailwindcss";
+
+/* D-DIN, the panel's lettering (the stock's is a cut of D-DIN Condensed [firmware]): Datto's release as it is, SIL OFL 1.1, the
+   licence and the font log beside it in fonts/. */
+@font-face { font-family: "D-DIN"; src: url("./fonts/D-DIN.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "D-DIN"; src: url("./fonts/D-DIN-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "D-DIN Condensed"; src: url("./fonts/D-DINCondensed.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "D-DIN Condensed"; src: url("./fonts/D-DINCondensed-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The colours: the panel's style sheet (stock 069-common-shared-style-attributes.qml [firmware]) is the dark theme;
+   the light one is the same instrument by day, each colour darkened until it passes WCAG AA on white. */
+:root {
+  color-scheme: light;
+  --ground: light-dark(#ffffff, #000000);           /* backgroundColor */
+  --ink: light-dark(#000000, #ffffff);              /* activeColor */
+  --mint: light-dark(#007a56, #00ffb3);             /* successColor: done, selected, active */
+  --orange: light-dark(#a84c00, #ff8b00);           /* warningColor */
+  --red: light-dark(#c4102c, #ff465f);              /* errorColor, unavailable */
+  --tan: light-dark(#76603f, #a48e75);              /* grindingProcessColor: a grind in progress */
+  --green: light-dark(#2d7541, #5dae71);            /* grindingSucceededColor */
+  --bar: light-dark(#8c8c8c, #808080);              /* discBarForeground */
+  --bar-ground: light-dark(#e2e2e2, #4d4d4d);       /* discBarBackground */
+}
+:root.dark { color-scheme: dark; }
+
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --blur-*: initial;
+  --animate-*: initial;
+
+  --color-ground: var(--ground);
+  --color-ink: var(--ink);
+  --color-ink-2: color-mix(in srgb, var(--ink) 60%, transparent);   /* mainValueUnitOpacity 0.6 */
+  --color-rule: color-mix(in srgb, var(--ink) 18%, transparent);
+  --color-mint: var(--mint);
+  --color-orange: var(--orange);
+  --color-red: var(--red);
+  --color-tan: var(--tan);
+  --color-green: var(--green);
+  --color-bar: var(--bar);
+  --color-bar-ground: var(--bar-ground);
+  --color-transparent: transparent;
+
+  --font-text: "D-DIN", ui-sans-serif, system-ui, sans-serif;
+  --font-figure: "D-DIN Condensed", "D-DIN", ui-sans-serif, sans-serif;
+
+  /* Four sizes: the one figure, titles and second figures, body text, small text. */
+  --text-figure: clamp(6rem, 30vw, 15rem);
+  --text-figure--line-height: 0.85;
+  --text-title: 2rem;
+  --text-title--line-height: 1;
+  --text-body: 1rem;
+  --text-body--line-height: 1.4;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.3;
+}
+
+@layer base {
+  html { background: var(--color-ground); color: var(--color-ink); }
+  body { font-family: var(--font-text); font-size: var(--text-body); line-height: var(--text-body--line-height); overflow-x: clip; }
+  :focus-visible { outline: 2px solid var(--color-mint); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}

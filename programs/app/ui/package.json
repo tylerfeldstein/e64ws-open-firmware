@@ -1,0 +1,22 @@
+{
+  "name": "coffee-app-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@preact/signals": "2.11.4",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.17",
+    "@preact/preset-vite": "2.10.6",
+    "@tailwindcss/vite": "4.3.5",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

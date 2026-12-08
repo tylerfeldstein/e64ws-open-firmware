@@ -1,0 +1,3 @@
+# BusyBox beside Buildroot's own configuration (configs/coffee_defconfig): timeout, which coffee-update and coffee-data
+# bound their longest steps with (swupdate, e2fsck, mkfs.ext4). Buildroot's configuration leaves it out `[live]`.
+CONFIG_TIMEOUT=y

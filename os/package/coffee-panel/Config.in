@@ -1,0 +1,6 @@
+config BR2_PACKAGE_COFFEE_PANEL
+	bool "coffee-panel"
+	depends on BR2_LINUX_KERNEL
+	help
+	  The grinder's display: a DRM panel driver for the Sitronix
+	  ST7796U, its commands over 9-bit SPI, its pixels from the LTDC.

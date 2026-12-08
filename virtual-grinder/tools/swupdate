@@ -1,0 +1,25 @@
+#!/bin/sh
+# The virtual grinder's SWUpdate, for coffee-update (inside.sh puts this folder first on its PATH): a package is good
+# when its sw-description says "coffee VERSION" and VERSION is not below -N, the version running; there is no
+# signature to check here. -c checks only; without it, the install takes 8 seconds.
+check=0 file= current=0.0.0
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-c) check=1 ;;
+		-i) file=$2; shift ;;
+		-N) current=$2; shift ;;
+		-e|-k|-l) shift ;;
+	esac
+	shift
+done
+version=$(head -c 65536 "$file" 2> /dev/null | tr -c '[:print:]' '\n' | sed -n 's/.*description = "coffee V0*\([0-9][0-9]*\)\.0*\([0-9][0-9]*\)-0*\([0-9][0-9]*\)".*/\1.\2.\3/p' | head -n 1)
+[ -n "$version" ] || { echo "[ERROR] : no sw-description: the package is corrupt"; exit 1; }
+lowest=$(printf '%s\n%s\n' "$version" "$current" | sort -V | head -n 1)
+if [ "$lowest" = "$version" ] && [ "$version" != "$current" ]; then  # older than the version running
+	echo "[ERROR] : version $version is older than the version running, $current"
+	exit 1
+fi
+echo "[INFO ] : package $version for this grinder"
+[ "$check" = 1 ] && exit 0
+sleep 8
+echo "[INFO ] : installed"

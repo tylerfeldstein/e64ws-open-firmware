@@ -1,0 +1,17 @@
+Subject: iio: triggered-buffer: IRQF_ONESHOT only with a thread
+
+A pollfunc with no bottom half, as stm32-adc's in DMA mode (its handler NULL), was asked for with IRQF_ONESHOT,
+which __setup_irq warns about, there being no thread to end the oneshot: "WARNING: kernel/irq/manage.c:1510 at
+__setup_irq" when coffee-control enables the scale's buffer. Ask for IRQF_ONESHOT only when there is a thread.
+---
+--- a/drivers/iio/buffer/industrialio-triggered-buffer.c
++++ b/drivers/iio/buffer/industrialio-triggered-buffer.c
+@@ -64,7 +64,7 @@
+
+ 	indio_dev->pollfunc = iio_alloc_pollfunc(h,
+ 						 thread,
+-						 IRQF_ONESHOT,
++						 thread ? IRQF_ONESHOT : 0,
+ 						 indio_dev,
+ 						 "%s_consumer%d",
+ 						 indio_dev->name,

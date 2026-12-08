@@ -1,0 +1,57 @@
+From: coffee
+Subject: [PATCH] What kernels after 5.14 changed
+
+The driver was written for kernels up to 5.x. Three things it uses changed since: the interface's MAC address is set
+through eth_hw_addr_set from 5.15 (dev_addr is const), the Bluetooth device's type field is gone from 5.18, and the
+receiving function netif_rx_ni is netif_rx from 5.18.
+
+--- a/esp_hosted_fg/host/linux/host_driver/esp32/esp_bt.c
++++ b/esp_hosted_fg/host/linux/host_driver/esp32/esp_bt.c
+@@ -252,7 +252,9 @@
+ 	hdev->set_bdaddr = esp_bt_set_bdaddr;
+ #endif
+ 
++#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 18, 0))
+ 	hdev->dev_type = HCI_PRIMARY;
++#endif
+ 
+ 	ret = hci_register_dev(hdev);
+ 	if (ret < 0) {
+--- a/esp_hosted_fg/host/linux/host_driver/esp32/main.c
++++ b/esp_hosted_fg/host/linux/host_driver/esp32/main.c
+@@ -138,7 +138,11 @@
+ 		return -EINVAL;
+ 
+ 	ether_addr_copy(priv->mac_address, mac_addr->sa_data);
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
++	eth_hw_addr_set(ndev, mac_addr->sa_data);
++#else
+ 	ether_addr_copy(ndev->dev_addr, mac_addr->sa_data);
++#endif
+ 	return 0;
+ }
+ 
+@@ -442,7 +446,11 @@
+ 		skb->ip_summed = CHECKSUM_NONE;
+ 
+ 		/* Forward skb to kernel */
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 18, 0))
++		netif_rx(skb);
++#else
+ 		netif_rx_ni(skb);
++#endif
+ 
+ 		priv->stats.rx_bytes += skb->len;
+ 		priv->stats.rx_packets++;
+@@ -610,7 +618,11 @@
+ 	/* set net dev ops */
+ 	ndev->netdev_ops = &esp_netdev_ops;
+ 
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
++	eth_hw_addr_set(ndev, priv->mac_address);
++#else
+ 	ether_addr_copy(ndev->dev_addr, priv->mac_address);
++#endif
+ 	/* set ethtool ops */
+ 
+ 	/* update features supported */
