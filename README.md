@@ -5,8 +5,8 @@
 **A full replacement for the stock firmware.**<br>
 Its own Linux, programs and screens, a local web app, and updates only my key can sign. Everything the stock grinder does except its cloud, plus recipe names and Grind by Sync.
 
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a-coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/tylerfeldstein)
 [![Donate with Bitcoin](https://img.shields.io/badge/Donate-Bitcoin-f7931a?logo=bitcoin&logoColor=white)](https://tylerfeldstein.us/?tip=1)
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a-coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/tylerfeldstein)
 [![Hire me](https://img.shields.io/badge/hire-me-0a7ea4)](https://tylerfeldstein.us)
 [![Licence: Unlicense](https://img.shields.io/badge/licence-Unlicense-blue)](LICENSE)
 [![No cloud](https://img.shields.io/badge/cloud-none-2ea44f)](#what-you-get)
