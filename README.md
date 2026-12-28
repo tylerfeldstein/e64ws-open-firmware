@@ -103,7 +103,7 @@ Better yet, hire me. My grinder has steady work now; I'd like some too. I rewrot
 
 <table>
   <tr>
-    <td align="center" width="200">
+    <td align="center" width="34%">
       <a href="https://tylerfeldstein.us/?tip=1"><picture>
         <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/tylerfeldstein/tylerfeldstein/main/images/donate/coin-still.png">
         <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tylerfeldstein/tylerfeldstein/main/images/donate/coin-dark.gif">
