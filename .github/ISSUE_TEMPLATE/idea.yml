@@ -1,0 +1,20 @@
+name: An idea or a change
+description: Something the grinder should do, or something you want to build yourself
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If you want to write it yourself, [Contributing](https://github.com/tylerfeldstein/e64ws-open-firmware/blob/main/CONTRIBUTING.md) has the rules the code keeps, and what I can't take.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should it do, and when would you use it?
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Can you try it on a grinder?
+      options: ["Yes, mine runs this firmware", "I have an E64 WS with the stock firmware", "No"]
+    validations:
+      required: true

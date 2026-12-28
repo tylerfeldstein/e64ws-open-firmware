@@ -90,7 +90,10 @@ python3 -I update/package.py os/out os/out/coffee.swu
 
 - **[The guide](guide/README.md)**: build, install, the radio module, Grind by Sync, daily use and recovery, with every screen and every command.
 - **[Research](research/README.md)**: what it all rests on, each fact tagged with where I learnt it. [The hardware map](research/hardware.md), the only way the code reaches the hardware, [the architecture](research/architecture.md), [every part in full](research/parts.md), and the Data S's and the Bookoo scale's links.
-- **[Contributing](CONTRIBUTING.md)**: how a change gets in. Every one runs on a real grinder first.
+- **[Contributing](CONTRIBUTING.md)**: how a change gets in. Every one runs on a real grinder first. Everybody who takes part follows
+  the [Code of Conduct](CODE_OF_CONDUCT.md).
+- **[Security](SECURITY.md)**: how to report a security problem without telling everybody first.
+- **[Accessibility](ACCESSIBILITY.md)**: what there is for people who see, hear or press buttons differently.
 
 ## Donate
 

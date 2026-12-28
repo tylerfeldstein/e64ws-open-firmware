@@ -1,0 +1,37 @@
+name: Something doesn't work
+description: Building, installing, grinding, the panel, the web app, Wi-Fi or Grind by Sync
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the grinder doesn't start or can't be reached, go to [the ways back](https://github.com/tylerfeldstein/e64ws-open-firmware/blob/main/guide/05-operate-and-recover.md#recovery--the-ways-back) first.
+
+        Leave your grinder's serial number out of the text and the pictures. It is the admin's password until you set your own.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what did you expect, and what happened?
+      description: A picture of the panel or the page helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options: [Building the image, Installing it from the stock firmware, Updating from an older version, Grinding or the scale, The disc distance, The panel, The web app or the API, Wi-Fi, "Grind by Sync with a Data S", "Grind by Sync with a Bookoo scale", The virtual grinder]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From the web app's Firmware page. If it isn't installed yet, the version of the stock firmware and the commit you built.
+      placeholder: V00.01-20261208
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "`coffee-logs show` over SSH lists the logs of this start and the last one. For a build, its last lines. Read them before you post them, and take out serial numbers and the name of your Wi-Fi."
+      render: text

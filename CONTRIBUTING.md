@@ -3,6 +3,9 @@
 Issues and pull requests are welcome. This is firmware that drives motors on a real grinder, so a change only goes in
 once it has run on one.
 
+Everybody who takes part here follows the [Code of Conduct](CODE_OF_CONDUCT.md). A security problem goes to me
+[privately](SECURITY.md), not into an issue.
+
 ## Before you write code
 
 - **Open an issue first** for anything bigger than a typo or a small fix, so we agree on what to do before you spend
